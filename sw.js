@@ -1,4 +1,4 @@
-const CACHE_NAME = 'einkaufsliste-v4';
+const CACHE_NAME = 'einkaufsliste-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -25,6 +25,10 @@ self.addEventListener('activate', (e) => {
       )
       .then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (e) => {

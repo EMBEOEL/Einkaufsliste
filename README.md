@@ -8,6 +8,8 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Mehrere Einkaufslisten** für verschiedene Läden (anlegen, umbenennen, löschen, wechseln)
 - **Spalten**: Produktname · Einzelpreis · Menge · Gesamtpreis
 - **Abhaken**: Artikel (Häkchen oder Produktname) anklicken → wird durchgestrichen
+- **Update-Button (🔄)**: sucht die neueste Version, installiert sie automatisch und lädt neu
+- **Beenden-Button (⏻)**: beendet die App nach Rückfrage
 - **Preise editieren**: Einzelpreis oder Menge in der Liste anklicken und direkt ändern
 - **Artikel bearbeiten**: ✎-Button am Artikel öffnet ein Dialogfeld für Produktname,
   Einzelpreis und Menge (nachträgliche Korrektur falscher Eingaben)

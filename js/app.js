@@ -388,6 +388,59 @@ document.getElementById('btnInfo').addEventListener('click', openInfoDialog);
 
 document.getElementById('footerVersion').textContent = `Version ${APP_VERSION}`;
 
+/* ---------- Update ---------- */
+
+const updateBtn = document.getElementById('btnUpdate');
+
+function showUpdateStatus(text) {
+  updateBtn.textContent = text;
+  updateBtn.title = text;
+}
+
+updateBtn.addEventListener('click', async () => {
+  if (!('serviceWorker' in navigator)) return;
+  updateBtn.disabled = true;
+  showUpdateStatus('⏳');
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg) {
+      if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
+      await reg.update();
+      if (reg.installing) {
+        await new Promise((resolve) => {
+          reg.installing.addEventListener('statechange', (e) => {
+            if (e.target.state === 'activated' || e.target.state === 'redundant') resolve();
+          });
+        });
+      }
+    }
+    location.reload();
+  } catch (err) {
+    showUpdateStatus('⚠️');
+    updateBtn.disabled = false;
+    setTimeout(() => showUpdateStatus('🔄'), 3000);
+  }
+});
+
+/* ---------- Beenden ---------- */
+
+document.getElementById('btnExit').addEventListener('click', async () => {
+  if (!await confirmDialog('App beenden? Nicht gespeicherte Eingaben gehen verloren.')) return;
+  window.close();
+  setTimeout(() => {
+    const overlay = document.createElement('div');
+    overlay.className = 'exit-overlay';
+    overlay.innerHTML = `
+      <div>
+        <p class="exit-icon">🛒</p>
+        <p><strong>Einkaufsliste beendet.</strong></p>
+        <p>Du kannst diese Ansicht schließen oder die App über ihr Icon neu öffnen.</p>
+      </div>`;
+    overlay.addEventListener('click', () => overlay.remove());
+    document.body.appendChild(overlay);
+  }, 200);
+});
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
