@@ -156,6 +156,7 @@ function renderItems() {
           <span class="col-label">Gesamt</span>
           <span class="total">${fmt(itemTotal(it))}</span>
         </div>
+        <button class="edit" title="Artikel bearbeiten">✎</button>
         <button class="delete" title="Artikel löschen">✕</button>
       </li>`
     )
@@ -176,6 +177,48 @@ async function toggleDone(id) {
 async function deleteItem(id) {
   await DB.deleteItem(id);
   await loadItems();
+}
+
+function openEditDialog(id) {
+  const item = state.items.find((i) => i.id === id);
+  if (!item) return;
+  const dlg = document.createElement('dialog');
+  dlg.innerHTML = `
+    <form method="dialog">
+      <strong>Artikel bearbeiten</strong>
+      <label>Produktname <span class="req">*</span>
+        <input name="name" type="text" value="${esc(item.name)}" required>
+      </label>
+      <label>Einzelpreis (€) <span class="req">*</span>
+        <input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${item.unitPrice}" required>
+      </label>
+      <label>Menge
+        <input name="qty" type="number" min="0" step="any" inputmode="decimal" value="${item.quantity ?? ''}" placeholder="leer = Einzelpreis">
+      </label>
+      <div class="actions">
+        <button type="button" class="cancel">Abbrechen</button>
+        <button type="submit" class="confirm">Speichern</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dlg);
+  dlg.querySelector('.cancel').onclick = () => dlg.close();
+  dlg.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = dlg.elements.name.value.trim();
+    const price = dlg.elements.price.value.trim();
+    const qty = dlg.elements.qty.value.trim();
+    if (!name || price === '' || Number(price) < 0) return;
+    if (qty !== '' && Number(qty) < 0) return;
+    item.name = name;
+    item.unitPrice = Number(price);
+    item.quantity = qty === '' ? null : Number(qty);
+    await DB.putItem(item);
+    await DB.upsertProduct(name, item.unitPrice);
+    dlg.close();
+    renderItems();
+  });
+  dlg.showModal();
+  dlg.elements.name.focus();
 }
 
 function startInlineEdit(span, item, field, { min, step }) {
@@ -308,6 +351,8 @@ document.getElementById('itemList').addEventListener('click', (e) => {
     toggleDone(id);
   } else if (e.target.closest('.delete')) {
     deleteItem(id);
+  } else if (e.target.closest('.edit')) {
+    openEditDialog(id);
   } else if (e.target.closest('.price')) {
     startInlineEdit(e.target.closest('.price'), item, 'unitPrice', { min: 0, step: 0.01 });
   } else if (e.target.closest('.qty')) {

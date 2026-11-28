@@ -9,6 +9,8 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Spalten**: Produktname · Einzelpreis · Menge · Gesamtpreis
 - **Abhaken**: Artikel (Häkchen oder Produktname) anklicken → wird durchgestrichen
 - **Preise editieren**: Einzelpreis oder Menge in der Liste anklicken und direkt ändern
+- **Artikel bearbeiten**: ✎-Button am Artikel öffnet ein Dialogfeld für Produktname,
+  Einzelpreis und Menge (nachträgliche Korrektur falscher Eingaben)
 - **Pflichtfelder**: Produktname und Einzelpreis müssen angegeben werden
 - **Berechnung**: ohne Menge gilt der Einzelpreis als Gesamtpreis, sonst Menge × Einzelpreis
 - **Gesamtkosten**: Summe aller Gesamtpreise der Liste (unten angezeigt)

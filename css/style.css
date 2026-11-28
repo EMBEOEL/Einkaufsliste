@@ -188,7 +188,7 @@ main {
 
 .item {
   display: grid;
-  grid-template-columns: 28px 1fr 90px 60px 90px 36px;
+  grid-template-columns: 28px 1fr 90px 60px 90px 36px 36px;
   gap: 8px;
   align-items: center;
   background: var(--card);
@@ -269,6 +269,27 @@ main {
 
 .item .delete:hover { color: var(--danger); }
 
+.item .edit {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.item .edit:hover { color: var(--green-dark); }
+
+dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: .85rem;
+  color: var(--muted);
+}
+
+dialog label input { color: var(--text); }
+
 .totals {
   display: flex;
   justify-content: space-between;
@@ -320,5 +341,5 @@ dialog .cancel { background: var(--border); }
   #itemForm { grid-template-columns: 1fr 1fr; }
   .name-field { grid-column: 1 / -1; }
   .add-btn { grid-column: 1 / -1; }
-  .item { grid-template-columns: 24px 1fr 84px 56px 84px 30px; gap: 6px; padding: 8px; }
+  .item { grid-template-columns: 24px 1fr 84px 56px 84px 30px 30px; gap: 6px; padding: 8px; }
 }
