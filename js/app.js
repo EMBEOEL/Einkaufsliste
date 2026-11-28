@@ -294,6 +294,7 @@ document.getElementById('suggestions').addEventListener('mousedown', (e) => {
   if (li.dataset.price !== '') {
     document.getElementById('inputPrice').value = Number(li.dataset.price).toFixed(2);
   }
+  document.getElementById('inputQty').value = '';
   hideSuggestions();
 });
 

@@ -13,7 +13,8 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Berechnung**: ohne Menge gilt der Einzelpreis als Gesamtpreis, sonst Menge × Einzelpreis
 - **Gesamtkosten**: Summe aller Gesamtpreise der Liste (unten angezeigt)
 - **Produkt-Datenbank**: gekaufte Produkte werden lokal gespeichert; ab den **ersten 3
-  Buchstaben** erscheinen Vorschläge mit gespeichertem Preis (Klick übernimmt beides)
+  Buchstaben** erscheinen Vorschläge mit gespeichertem Preis – ein Klick übernimmt Name und
+  Einzelpreis, das Mengenfeld bleibt leer
 
 ## Installation
 
