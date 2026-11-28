@@ -3,6 +3,14 @@
   "short_name": "Einkaufsliste",
   "description": "Einkaufslisten mit Preisen für verschiedene Läden, offline nutzbar",
   "lang": "de",
+  "id": "https://embeoel.github.io/Einkaufsliste/",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://embeoel.github.io/Einkaufsliste/manifest.json",
+      "id": "https://embeoel.github.io/Einkaufsliste/"
+    }
+  ],
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

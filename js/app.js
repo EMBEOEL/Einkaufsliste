@@ -7,7 +7,7 @@ const state = {
 };
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -450,11 +450,32 @@ if ('serviceWorker' in navigator) {
 const installBtn = document.getElementById('btnInstall');
 const iosHint = document.getElementById('iosHint');
 let deferredInstallPrompt = null;
+let appAlreadyInstalled = false;
+
+async function detectInstalledApp() {
+  try {
+    if (navigator.getInstalledRelatedApps) {
+      const apps = await navigator.getInstalledRelatedApps();
+      if (apps.length > 0) appAlreadyInstalled = true;
+    }
+  } catch (err) {
+    /* nicht unterstützt – untenstehende Checks genügen */
+  }
+  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+    appAlreadyInstalled = true;
+  }
+  if (appAlreadyInstalled) {
+    installBtn.hidden = true;
+    iosHint.hidden = true;
+  }
+}
+
+detectInstalledApp();
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
-  installBtn.hidden = false;
+  if (!appAlreadyInstalled) installBtn.hidden = false;
   iosHint.hidden = true;
 });
 
@@ -468,11 +489,12 @@ installBtn.addEventListener('click', async () => {
 
 window.addEventListener('appinstalled', () => {
   installBtn.hidden = true;
+  appAlreadyInstalled = true;
 });
 
 if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone) {
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (isIOS) iosHint.hidden = false;
+  if (isIOS && !appAlreadyInstalled) iosHint.hidden = false;
 }
 
 state.currentListId = localStorage.getItem('currentListId');
