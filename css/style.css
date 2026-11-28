@@ -304,6 +304,17 @@ dialog label input { color: var(--text); }
 
 .totals strong { font-size: 1.4rem; }
 
+.footer {
+  margin-top: 12px;
+  text-align: center;
+  font-size: .78rem;
+  color: var(--muted);
+}
+
+.info-line { margin: 10px 0 0; }
+
+.info-line.muted { color: var(--muted); font-size: .85rem; }
+
 dialog {
   border: none;
   border-radius: 12px;

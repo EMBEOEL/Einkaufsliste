@@ -18,7 +18,8 @@
       <select id="listSelect" aria-label="Einkaufsliste wählen"></select>
       <button id="btnNewList" class="icon-btn" title="Neue Liste anlegen">＋</button>
       <button id="btnRenameList" class="icon-btn" title="Liste umbenennen">✎</button>
-      <button id="btnDeleteList" class="icon-btn danger" title="Liste löschen">🗑</button>
+      <button id="btnInfo" class="icon-btn" title="Info & Version">ℹ</button>
+    <button id="btnDeleteList" class="icon-btn danger" title="Liste löschen">🗑</button>
     </div>
     <button id="btnInstall" class="install-btn" hidden>📲 App installieren</button>
     <p id="iosHint" class="ios-hint" hidden>iPhone/iPad: Zum Installieren im Safari-Menü „Zum Home-Bildschirm“ wählen.</p>
@@ -50,6 +51,8 @@
       <span>Gesamtkosten</span>
       <strong id="totalSum">0,00 €</strong>
     </div>
+
+    <footer class="footer" id="footerVersion"></footer>
   </main>
 
   <script src="js/db.js"></script>

@@ -7,6 +7,7 @@ const state = {
 };
 
 const MIN_PREFIX = 3;
+const APP_VERSION = '1.3.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -319,6 +320,25 @@ async function submitItem(e) {
   await loadItems();
 }
 
+async function openInfoDialog() {
+  const [lists, itemCounts] = await Promise.all([DB.getLists(), Promise.all(state.lists.map((l) => DB.getItems(l.id)))]);
+  const totalItems = itemCounts.reduce((n, items) => n + items.length, 0);
+  const dlg = document.createElement('dialog');
+  dlg.innerHTML = `
+    <form method="dialog">
+      <strong>🛒 Einkaufsliste</strong>
+      <p class="info-line">Version <strong>${APP_VERSION}</strong></p>
+      <p class="info-line">${lists.length} Liste(n) · ${totalItems} Artikel gespeichert</p>
+      <p class="info-line muted">Alle Daten liegen lokal in diesem Gerät (IndexedDB) – offline nutzbar.</p>
+      <div class="actions">
+        <button type="submit" class="confirm">Schließen</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+}
+
 /* ---------- Event-Handler ---------- */
 
 document.getElementById('itemForm').addEventListener('submit', submitItem);
@@ -364,6 +384,9 @@ document.getElementById('listSelect').addEventListener('change', (e) => switchLi
 document.getElementById('btnNewList').addEventListener('click', newList);
 document.getElementById('btnRenameList').addEventListener('click', renameList);
 document.getElementById('btnDeleteList').addEventListener('click', deleteList);
+document.getElementById('btnInfo').addEventListener('click', openInfoDialog);
+
+document.getElementById('footerVersion').textContent = `Version ${APP_VERSION}`;
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
