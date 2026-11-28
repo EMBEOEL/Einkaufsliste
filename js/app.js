@@ -1,0 +1,327 @@
+'use strict';
+
+const state = {
+  lists: [],
+  currentListId: null,
+  items: [],
+};
+
+const MIN_PREFIX = 3;
+const uid = () =>
+  (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+
+const fmt = (n) =>
+  new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n || 0);
+
+function itemTotal(item) {
+  const qty = item.quantity === null || item.quantity === undefined || item.quantity === ''
+    ? 1
+    : Number(item.quantity);
+  return Number(item.unitPrice || 0) * qty;
+}
+
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- Listen ---------- */
+
+async function loadLists() {
+  state.lists = (await DB.getLists()).sort((a, b) => a.createdAt - b.createdAt);
+  if (state.lists.length === 0) {
+    const first = { id: uid(), name: 'Standard', createdAt: Date.now() };
+    await DB.addList(first);
+    state.lists = [first];
+  }
+  if (!state.lists.some((l) => l.id === state.currentListId)) {
+    state.currentListId = state.lists[0].id;
+    localStorage.setItem('currentListId', state.currentListId);
+  }
+  renderListPicker();
+}
+
+function renderListPicker() {
+  const sel = document.getElementById('listSelect');
+  sel.innerHTML = state.lists
+    .map((l) => `<option value="${esc(l.id)}"${l.id === state.currentListId ? ' selected' : ''}>${esc(l.name)}</option>`)
+    .join('');
+}
+
+async function switchList(id) {
+  state.currentListId = id;
+  localStorage.setItem('currentListId', id);
+  renderListPicker();
+  await loadItems();
+}
+
+function promptDialog(titleText, value) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.innerHTML = `
+      <form method="dialog">
+        <strong>${esc(titleText)}</strong>
+        <input type="text" value="${esc(value || '')}" required>
+        <div class="actions">
+          <button type="button" class="cancel">Abbrechen</button>
+          <button type="submit" class="confirm">OK</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const input = dlg.querySelector('input');
+    dlg.querySelector('.cancel').onclick = () => { dlg.close(); };
+    dlg.querySelector('form').onsubmit = () => resolve(input.value.trim());
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(null); });
+    dlg.showModal();
+    input.focus();
+    input.select();
+  });
+}
+
+async function confirmDialog(titleText) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.innerHTML = `
+      <form method="dialog">
+        <strong>${esc(titleText)}</strong>
+        <div class="actions">
+          <button type="button" class="cancel" value="no">Abbrechen</button>
+          <button type="submit" class="confirm" value="yes">Löschen</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    dlg.querySelector('.cancel').onclick = () => { dlg.close('no'); };
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(dlg.returnValue === 'yes'); });
+    dlg.showModal();
+  });
+}
+
+async function newList() {
+  const name = await promptDialog('Name der neuen Einkaufsliste:');
+  if (!name) return;
+  const list = { id: uid(), name, createdAt: Date.now() };
+  await DB.addList(list);
+  await loadLists();
+  await switchList(list.id);
+}
+
+async function renameList() {
+  const current = state.lists.find((l) => l.id === state.currentListId);
+  if (!current) return;
+  const name = await promptDialog('Liste umbenennen:', current.name);
+  if (!name) return;
+  current.name = name;
+  await DB.putList(current);
+  renderListPicker();
+}
+
+async function deleteList() {
+  const current = state.lists.find((l) => l.id === state.currentListId);
+  if (!current) return;
+  if (!await confirmDialog(`Liste „${current.name}“ mit allen Artikeln löschen?`)) return;
+  await DB.deleteList(current.id);
+  state.currentListId = null;
+  await loadLists();
+  await loadItems();
+}
+
+/* ---------- Artikel ---------- */
+
+async function loadItems() {
+  state.items = (await DB.getItems(state.currentListId)).sort((a, b) => a.createdAt - b.createdAt);
+  renderItems();
+}
+
+function renderItems() {
+  const ul = document.getElementById('itemList');
+  const hint = document.getElementById('emptyHint');
+  hint.hidden = state.items.length > 0;
+  ul.innerHTML = state.items
+    .map(
+      (it) => `
+      <li class="item${it.done ? ' done' : ''}" data-id="${esc(it.id)}">
+        <button class="check" title="Gekauft abhaken">✓</button>
+        <div class="cell name-cell">
+          <span class="col-label">Produkt</span>
+          <span class="name" title="Zum Abhählen/Abwählen anklicken">${esc(it.name)}</span>
+        </div>
+        <div class="cell">
+          <span class="col-label">Einzelpreis</span>
+          <span class="price" title="Preis durch Anklicken bearbeiten">${fmt(it.unitPrice)}</span>
+        </div>
+        <div class="cell">
+          <span class="col-label">Menge</span>
+          <span class="qty" title="Menge durch Anklicken bearbeiten">${it.quantity ?? ''}</span>
+        </div>
+        <div class="cell">
+          <span class="col-label">Gesamt</span>
+          <span class="total">${fmt(itemTotal(it))}</span>
+        </div>
+        <button class="delete" title="Artikel löschen">✕</button>
+      </li>`
+    )
+    .join('');
+  document.getElementById('totalSum').textContent = fmt(
+    state.items.reduce((sum, it) => sum + itemTotal(it), 0)
+  );
+}
+
+async function toggleDone(id) {
+  const item = state.items.find((i) => i.id === id);
+  if (!item) return;
+  item.done = !item.done;
+  await DB.putItem(item);
+  renderItems();
+}
+
+async function deleteItem(id) {
+  await DB.deleteItem(id);
+  await loadItems();
+}
+
+function startInlineEdit(span, item, field, { min, step }) {
+  if (span.querySelector('input')) return;
+  const current = field === 'unitPrice' ? item.unitPrice : item.quantity;
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = min;
+  input.step = step;
+  input.inputMode = 'decimal';
+  input.value = current ?? '';
+  span.textContent = '';
+  span.appendChild(input);
+  input.focus();
+  input.select();
+
+  let cancelled = false;
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') cancelled = true;
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); input.blur(); }
+  });
+
+  input.addEventListener('blur', async () => {
+    if (cancelled) { renderItems(); return; }
+    const raw = input.value.trim();
+    if (field === 'unitPrice' && (raw === '' || Number(raw) < 0)) { renderItems(); return; }
+    if (field === 'quantity' && raw !== '' && Number(raw) < 0) { renderItems(); return; }
+    item[field] = raw === '' ? (field === 'quantity' ? null : Number(raw)) : Number(raw);
+    await DB.putItem(item);
+    if (field === 'unitPrice') await DB.upsertProduct(item.name, item.unitPrice);
+    renderItems();
+  });
+}
+
+/* ---------- Vorschläge ---------- */
+
+async function showSuggestions() {
+  const box = document.getElementById('suggestions');
+  const nameInput = document.getElementById('inputName');
+  const value = nameInput.value.trim();
+  if (value.length < MIN_PREFIX) { box.hidden = true; box.innerHTML = ''; return; }
+  const matches = (await DB.suggestProducts(value.slice(0, MIN_PREFIX).toLowerCase()))
+    .filter((p) => p.nameLower.includes(value.toLowerCase()))
+    .slice(0, 8);
+  if (matches.length === 0) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = matches
+    .map(
+      (p) => `<li data-name="${esc(p.name)}" data-price="${p.unitPrice ?? ''}">
+        <span>${esc(p.name)}</span>
+        <span class="price">${p.unitPrice != null ? fmt(p.unitPrice) : '–'}</span>
+      </li>`
+    )
+    .join('');
+  box.hidden = false;
+}
+
+function hideSuggestions() {
+  const box = document.getElementById('suggestions');
+  box.hidden = true;
+  box.innerHTML = '';
+}
+
+/* ---------- Artikel anlegen ---------- */
+
+async function submitItem(e) {
+  e.preventDefault();
+  const nameInput = document.getElementById('inputName');
+  const priceInput = document.getElementById('inputPrice');
+  const qtyInput = document.getElementById('inputQty');
+  const name = nameInput.value.trim();
+  const price = priceInput.value.trim();
+  if (!name || price === '' || Number(price) < 0) return;
+
+  const existing = state.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    existing.unitPrice = Number(price);
+    if (qtyInput.value !== '') existing.quantity = Number(qtyInput.value);
+    await DB.putItem(existing);
+    await DB.upsertProduct(name, existing.unitPrice);
+  } else {
+    const item = {
+      id: uid(),
+      listId: state.currentListId,
+      name,
+      unitPrice: Number(price),
+      quantity: qtyInput.value === '' ? null : Number(qtyInput.value),
+      done: false,
+      createdAt: Date.now(),
+    };
+    await DB.addItem(item);
+    await DB.upsertProduct(name, item.unitPrice);
+  }
+  nameInput.value = '';
+  priceInput.value = '';
+  qtyInput.value = '';
+  hideSuggestions();
+  nameInput.focus();
+  await loadItems();
+}
+
+/* ---------- Event-Handler ---------- */
+
+document.getElementById('itemForm').addEventListener('submit', submitItem);
+document.getElementById('inputName').addEventListener('input', showSuggestions);
+document.getElementById('inputName').addEventListener('blur', () => setTimeout(hideSuggestions, 150));
+document.getElementById('inputPrice').addEventListener('blur', () => {
+  const p = document.getElementById('inputPrice');
+  if (p.value !== '') p.value = Number(p.value).toFixed(2);
+});
+
+document.getElementById('suggestions').addEventListener('mousedown', (e) => {
+  const li = e.target.closest('li');
+  if (!li) return;
+  e.preventDefault();
+  document.getElementById('inputName').value = li.dataset.name;
+  if (li.dataset.price !== '') {
+    document.getElementById('inputPrice').value = Number(li.dataset.price).toFixed(2);
+  }
+  hideSuggestions();
+});
+
+document.getElementById('itemList').addEventListener('click', (e) => {
+  const li = e.target.closest('li.item');
+  if (!li) return;
+  const id = li.dataset.id;
+  const item = state.items.find((i) => i.id === id);
+  if (!item) return;
+  if (e.target.closest('.check') || e.target.closest('.name')) {
+    toggleDone(id);
+  } else if (e.target.closest('.delete')) {
+    deleteItem(id);
+  } else if (e.target.closest('.price')) {
+    startInlineEdit(e.target.closest('.price'), item, 'unitPrice', { min: 0, step: 0.01 });
+  } else if (e.target.closest('.qty')) {
+    startInlineEdit(e.target.closest('.qty'), item, 'quantity', { min: 0, step: 'any' });
+  }
+});
+
+document.getElementById('listSelect').addEventListener('change', (e) => switchList(e.target.value));
+document.getElementById('btnNewList').addEventListener('click', newList);
+document.getElementById('btnRenameList').addEventListener('click', renameList);
+document.getElementById('btnDeleteList').addEventListener('click', deleteList);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+state.currentListId = localStorage.getItem('currentListId');
+loadLists().then(loadItems);

@@ -1,0 +1,49 @@
+# Einkaufsliste (PWA)
+
+Installierbare Einkaufslisten-App mit Preisen. Läuft komplett offline, alle Daten werden lokal
+im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten.
+
+## Funktionen
+
+- **Mehrere Einkaufslisten** für verschiedene Läden (anlegen, umbenennen, löschen, wechseln)
+- **Spalten**: Produktname · Einzelpreis · Menge · Gesamtpreis
+- **Abhaken**: Artikel (Häkchen oder Produktname) anklicken → wird durchgestrichen
+- **Preise editieren**: Einzelpreis oder Menge in der Liste anklicken und direkt ändern
+- **Pflichtfelder**: Produktname und Einzelpreis müssen angegeben werden
+- **Berechnung**: ohne Menge gilt der Einzelpreis als Gesamtpreis, sonst Menge × Einzelpreis
+- **Gesamtkosten**: Summe aller Gesamtpreise der Liste (unten angezeigt)
+- **Produkt-Datenbank**: gekaufte Produkte werden lokal gespeichert; ab den **ersten 3
+  Buchstaben** erscheinen Vorschläge mit gespeichertem Preis (Klick übernimmt beides)
+
+## Installation
+
+Die Dateien per HTTPS ausliefern (z. B. GitHub Pages). Danach erscheint im Browser die
+Möglichkeit „Zum Startbildschirm hinzufügen“ / „Installieren“.
+
+Lokal testen:
+
+```bash
+python3 -m http.server 8000
+# dann http://localhost:8000 öffnen
+```
+
+> Hinweis: Der Service Worker und IndexedDB funktionieren nur über `http://localhost`
+> oder HTTPS – nicht über `file://`.
+
+## Struktur
+
+```
+index.html      – UI
+css/style.css   – Styles
+js/db.js        – IndexedDB-Zugriff (Listen, Artikel, Produktkatalog)
+js/app.js       – App-Logik
+manifest.json   – PWA-Manifest
+sw.js           – Service Worker (Offline-Cache)
+icons/          – App-Icons (erzeugt mit tools/make_icons.py)
+```
+
+## Datenmodell (IndexedDB `einkaufsliste`)
+
+- `lists`: `{ id, name, createdAt }`
+- `items`: `{ id, listId, name, unitPrice, quantity, done, createdAt }` – `quantity = null` ⇒ Gesamtpreis = Einzelpreis
+- `products`: `{ nameLower, name, unitPrice }` – Produktkatalog für die Vorschläge

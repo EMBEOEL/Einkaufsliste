@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Einkaufsliste</title>
+  <meta name="description" content="Einkaufslisten mit Preisen, offline nutzbar">
+  <meta name="theme-color" content="#2e7d32">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>🛒 Einkaufsliste</h1>
+    <div class="list-picker">
+      <select id="listSelect" aria-label="Einkaufsliste wählen"></select>
+      <button id="btnNewList" class="icon-btn" title="Neue Liste anlegen">＋</button>
+      <button id="btnRenameList" class="icon-btn" title="Liste umbenennen">✎</button>
+      <button id="btnDeleteList" class="icon-btn danger" title="Liste löschen">🗑</button>
+    </div>
+  </header>
+
+  <main>
+    <form id="itemForm" autocomplete="off">
+      <div class="field name-field">
+        <label for="inputName">Produktname <span class="req">*</span></label>
+        <input id="inputName" type="text" placeholder="z. B. Milch" required>
+        <ul id="suggestions" class="suggestions" hidden></ul>
+      </div>
+      <div class="field price-field">
+        <label for="inputPrice">Einzelpreis (€) <span class="req">*</span></label>
+        <input id="inputPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required>
+      </div>
+      <div class="field qty-field">
+        <label for="inputQty">Menge</label>
+        <input id="inputQty" type="number" min="0" step="any" inputmode="decimal" placeholder="1">
+      </div>
+      <button type="submit" class="add-btn">Hinzufügen</button>
+    </form>
+
+    <p id="emptyHint" class="empty-hint" hidden>Noch keine Artikel auf dieser Liste.</p>
+
+    <ul id="itemList"></ul>
+
+    <div class="totals">
+      <span>Gesamtkosten</span>
+      <strong id="totalSum">0,00 €</strong>
+    </div>
+  </main>
+
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
