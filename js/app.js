@@ -324,5 +324,35 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+/* ---------- Installation (PWA) ---------- */
+
+const installBtn = document.getElementById('btnInstall');
+const iosHint = document.getElementById('iosHint');
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  installBtn.hidden = false;
+  iosHint.hidden = true;
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === 'accepted') installBtn.hidden = true;
+  deferredInstallPrompt = null;
+});
+
+window.addEventListener('appinstalled', () => {
+  installBtn.hidden = true;
+});
+
+if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone) {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIOS) iosHint.hidden = false;
+}
+
 state.currentListId = localStorage.getItem('currentListId');
 loadLists().then(loadItems);

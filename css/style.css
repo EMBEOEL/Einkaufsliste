@@ -51,6 +51,29 @@ body {
   color: var(--text);
 }
 
+.install-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--green-dark);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.install-btn:hover { background: #e8f5e9; }
+
+.ios-hint {
+  margin: 8px 0 0;
+  font-size: .85rem;
+  text-align: center;
+  color: rgba(255,255,255,.9);
+}
+
 .icon-btn {
   border: none;
   border-radius: 8px;

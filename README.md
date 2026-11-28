@@ -18,8 +18,10 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 
 ## Installation
 
-Die Dateien per HTTPS ausliefern (z. B. GitHub Pages). Danach erscheint im Browser die
-Möglichkeit „Zum Startbildschirm hinzufügen“ / „Installieren“.
+Die Dateien per HTTPS ausliefern (z. B. GitHub Pages). Die App zeigt dann einen
+**„App installieren“-Button** im Kopf an (Chrome/Edge/Android; auf iOS erscheint stattdessen
+ein Hinweis, den Eintrag „Zum Home-Bildschirm“ im Safari-Menü zu nutzen). Alternativ bietet
+auch der Browser selbst die Installation an.
 
 Lokal testen:
 
