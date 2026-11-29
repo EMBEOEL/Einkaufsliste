@@ -208,13 +208,14 @@ main {
 
 .item {
   display: grid;
-  grid-template-columns: 28px 1fr 90px 60px 90px 36px 36px;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(70px, 90px) minmax(44px, 60px) minmax(70px, 90px) 36px 36px;
   gap: 8px;
   align-items: center;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 10px 12px;
+  overflow: hidden;
 }
 
 .item .check {
@@ -409,5 +410,11 @@ dialog .cancel { background: var(--border); }
   #itemForm { grid-template-columns: 1fr 1fr; }
   .name-field { grid-column: 1 / -1; }
   .add-btn { grid-column: 1 / -1; }
-  .item { grid-template-columns: 24px 1fr 84px 56px 84px 30px 30px; gap: 6px; padding: 8px; }
+  .item {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(52px, 72px) minmax(32px, 48px) minmax(52px, 72px) 30px 30px;
+    gap: 5px;
+    padding: 8px 6px 8px 8px;
+  }
+
+  .item .price, .item .qty, .item .total { font-size: .92rem; }
 }

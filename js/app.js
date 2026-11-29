@@ -7,7 +7,7 @@ const state = {
 };
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
