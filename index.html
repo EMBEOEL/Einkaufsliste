@@ -87,11 +87,11 @@ body {
 .install-dismiss {
   border: none;
   border-radius: 8px;
-  background: rgba(255,255,255,.2);
+  background: rgba(255,255,255,.3);
   color: #fff;
-  width: 40px;
-  height: 40px;
-  font-size: 1rem;
+  width: 44px;
+  height: 44px;
+  font-size: 1.3rem;
   cursor: pointer;
 }
 
@@ -891,6 +891,9 @@ const DB = {
   getProducts: () =>
     withStore('products', 'readonly', (s) => reqAsPromise(s.getAll())),
 
+  deleteProduct: (nameLower) =>
+    withStore('products', 'readwrite', (s) => { s.delete(nameLower); }),
+
   setProductImage: (name, image) =>
     withStore('products', 'readwrite', async (s) => {
       const nameLower = name.trim().toLowerCase();
@@ -953,7 +956,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1729,6 +1732,31 @@ function buildProductsCsv(products) {
   return ['\ufeffName;Preis;Kategorie;Einheit', ...rows].join('\r\n');
 }
 
+async function saveCsvLocally(csv, filename) {
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: 'CSV-Datei', accept: { 'text/csv': ['.csv'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(csv);
+      await writable.close();
+      showToast(`✓ Gespeichert: ${filename}`);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`✓ Heruntergeladen: ${filename}`);
+}
+
 function cleanupOldCloudData() {
   ['cloud:googleClientId', 'cloud:pcloudClientId', 'cloud:pcloudToken'].forEach((k) =>
     localStorage.removeItem(k)
@@ -1736,29 +1764,38 @@ function cleanupOldCloudData() {
 }
 
 async function exportDatabase() {
-  const products = await DB.getProducts();
-  if (products.length === 0) {
-    showToast('Noch keine Produkte in der Datenbank');
-    return;
-  }
-  const csv = buildProductsCsv(products);
-  const date = new Date().toISOString().slice(0, 10);
-  const filename = `einkaufsliste-produkte-${date}.csv`;
-
-  if (navigator.canShare && navigator.canShare({ files: [new File([csv], filename, { type: 'text/csv' })] })) {
-    try {
-      await navigator.share({
-        files: [new File([csv], filename, { type: 'text/csv;charset=utf-8' })],
-        title: 'Einkaufsliste-Backup',
-        text: 'Backup der Produktdatenbank',
-      });
-      showToast('✓ Backup geteilt');
+  try {
+    showToast('⏳ Export wird vorbereitet …');
+    const products = await DB.getProducts();
+    if (products.length === 0) {
+      showToast('Noch keine Produkte in der Datenbank');
       return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
     }
+    const csv = buildProductsCsv(products);
+    const date = new Date().toISOString().slice(0, 10);
+    const filename = `einkaufsliste-produkte-${date}.csv`;
+    const file = new File([csv], filename, { type: 'text/csv;charset=utf-8' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: 'Einkaufsliste-Backup',
+          text: 'Backup der Produktdatenbank',
+        });
+        showToast('✓ Backup geteilt');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          showToast('Export abgebrochen');
+          return;
+        }
+      }
+    }
+    await saveCsvLocally(csv, filename);
+  } catch (err) {
+    showToast('⚠️ Export fehlgeschlagen: ' + (err && err.message ? err.message : err));
   }
-  await saveCsvLocally(csv, filename);
 }
 
 /* ---------- Artikelverwaltung ---------- */
@@ -1890,7 +1927,10 @@ function openProductDialog(product) {
   dlg.elements.name.focus();
 }
 
-document.getElementById('btnAdmin').addEventListener('click', () => showView('admin'));
+document.getElementById('btnAdmin').addEventListener('click', () => {
+  const adminOpen = !document.getElementById('productAdmin').hidden;
+  showView(adminOpen ? 'list' : 'admin');
+});
 document.getElementById('btnAdminBack').addEventListener('click', () => showView('list'));
 document.getElementById('adminSearch').addEventListener('input', renderAdmin);
 document.getElementById('productList').addEventListener('click', async (e) => {
@@ -1979,6 +2019,17 @@ document.getElementById('installDismiss').addEventListener('click', () => {
   installBanner.hidden = true;
   localStorage.setItem('installDismissed', '1');
 });
+
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!e.target.closest('#installDismiss')) return;
+    const banner = document.getElementById('installBanner');
+    if (banner) banner.hidden = true;
+    localStorage.setItem('installDismissed', '1');
+  },
+  true
+);
 
 installBtn.addEventListener('click', async () => {
   if (!deferredInstallPrompt) return;

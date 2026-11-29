@@ -20,8 +20,11 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
   über die Auswahl **Stück / Gewicht (kg)** werden Gewichtsartikel über **Gramm × Kilopreis ÷ 1000**
   berechnet (kein Stück-Einzelpreis nötig)
 - **Gesamtkosten**: unten aufgeteilt in Gesamt, ✓ Gekauft (abgehakte Artikel) und Verbleibend
-- **Produktbilder**: im Bearbeiten-Dialog (✎) Foto per Kamera oder Galerie hinzufügen
-  (wird klein komprimiert lokal gespeichert) und als Vorschaubild in der Liste angezeigt
+- **Produktbilder**: im Bearbeiten-Dialog (✎) oder in der Artikelverwaltung (🗂) Foto per
+  Kamera oder Galerie hinzufügen (klein komprimiert, lokal gespeichert), Vorschau in der Liste
+- **Artikelverwaltung (🗂)**: eigene Ansicht mit allen gespeicherten Produkten – bearbeiten
+  (Name, Stück/Gewicht, Preis, Kategorie, Bild), löschen, suchen
+- **Standardliste**: wird automatisch angelegt, wenn sie fehlt
 - **Kategorien**: Kategorie pro Artikel wählbar (Milchprodukte, Brot, Cerealien, Kühlregal,
   Fleischtheke, SB-Fleisch, Fisch, Hygiene, Getränke, Tee und Kaffee, Tierbedarf) – jederzeit
   um eigene Kategorien erweiterbar, Auswahlliste alphabetisch sortiert
