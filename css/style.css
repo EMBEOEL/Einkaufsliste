@@ -339,7 +339,7 @@ dialog label input { color: var(--text); }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: 96px;
   transform: translate(-50%, 20px);
   background: var(--green-dark);
   color: #fff;
@@ -407,6 +407,7 @@ dialog .confirm { background: var(--green); color: #fff; }
 dialog .cancel { background: var(--border); }
 
 @media (max-width: 540px) {
+  main { padding: 10px; padding-bottom: 48px; }
   #itemForm { grid-template-columns: 1fr 1fr; }
   .name-field { grid-column: 1 / -1; }
   .add-btn { grid-column: 1 / -1; }

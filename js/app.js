@@ -7,7 +7,7 @@ const state = {
 };
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.3.4';
+const APP_VERSION = '1.3.5';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -439,6 +439,20 @@ function resetUpdateBtn() {
   showUpdateStatus('🔄 Update');
 }
 
+function navigateToUpdate(version) {
+  sessionStorage.setItem('justUpdated', version);
+  location.replace('./index.html?v=' + encodeURIComponent(version) + '&ts=' + Date.now());
+}
+
+async function clearOldCaches() {
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+  } catch (err) {
+    /* Navigation lädt ohnehin network-first */
+  }
+}
+
 updateBtn.addEventListener('click', async () => {
   updateBtn.disabled = true;
   showUpdateStatus('⏳ …');
@@ -455,15 +469,25 @@ updateBtn.addEventListener('click', async () => {
     return;
   }
   await updateServiceWorker();
-  try {
-    const keys = await caches.keys();
-    await Promise.all(keys.map((k) => caches.delete(k)));
-  } catch (err) {
-    /* Reload lädt ohnehin network-first */
-  }
-  sessionStorage.setItem('justUpdated', remoteVersion);
-  location.reload();
+  await clearOldCaches();
+  navigateToUpdate(remoteVersion);
 });
+
+async function autoUpdateCheck() {
+  try {
+    const remoteVersion = await fetchRemoteVersion();
+    if (!remoteVersion || remoteVersion === APP_VERSION) return;
+    if (sessionStorage.getItem('autoUpdated:' + remoteVersion)) return;
+    sessionStorage.setItem('autoUpdated:' + remoteVersion, '1');
+    await updateServiceWorker();
+    await clearOldCaches();
+    navigateToUpdate(remoteVersion);
+  } catch (err) {
+    /* offline oder instabil – nächster Start versucht es wieder */
+  }
+}
+
+setTimeout(autoUpdateCheck, 1500);
 
 const justUpdated = sessionStorage.getItem('justUpdated');
 if (justUpdated) {
