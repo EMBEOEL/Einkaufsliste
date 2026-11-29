@@ -11,7 +11,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -659,6 +659,20 @@ async function exportDatabase() {
   const csv = buildProductsCsv(products);
   const date = new Date().toISOString().slice(0, 10);
   const filename = `einkaufsliste-produkte-${date}.csv`;
+
+  if (navigator.canShare && navigator.canShare({ files: [new File([csv], filename, { type: 'text/csv' })] })) {
+    try {
+      await navigator.share({
+        files: [new File([csv], filename, { type: 'text/csv;charset=utf-8' })],
+        title: 'Einkaufsliste-Backup',
+        text: 'Backup der Produktdatenbank',
+      });
+      showToast('✓ Backup geteilt');
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
   await saveCsvLocally(csv, filename);
 }
 
