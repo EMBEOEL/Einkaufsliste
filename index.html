@@ -983,7 +983,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.13.1';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1841,9 +1841,11 @@ async function exportDatabase() {
       filename = `einkaufsliste-produkte-${new Date().toISOString().slice(0, 10)}.csv`;
     }
     if (navigator.share) {
+      const baseName = filename.replace(/\.csv$/, '');
       const variants = [
-        new File([csv], filename, { type: 'text/csv;charset=utf-8' }),
-        new File([csv], filename, { type: 'text/plain' }),
+        new File([csv], filename, { type: 'text/csv' }),
+        new File([csv], baseName + '.txt', { type: 'text/plain' }),
+        new File([csv], baseName + '.txt', { type: 'application/octet-stream' }),
       ];
       let shareError = null;
       for (const file of variants) {
@@ -1852,7 +1854,6 @@ async function exportDatabase() {
           await navigator.share({
             files: [file],
             title: 'Einkaufsliste-Backup',
-            text: 'Backup der Produktdatenbank',
           });
           showToast('✓ Backup geteilt');
           return;
@@ -1861,10 +1862,12 @@ async function exportDatabase() {
             showToast('Export abgebrochen');
             return;
           }
-          shareError = err && err.name ? err.name : 'Fehler';
+          shareError = (err && err.name ? err.name : 'Fehler') +
+            (err && err.message ? ' | ' + err.message : '') +
+            (navigator.userActivation ? (navigator.userActivation.isActive ? ' | Geste ok' : ' | Geste verbraucht') : '');
         }
       }
-      await saveCsvLocally(csv, filename, 'Teilen blockiert (' + (shareError || 'unbekannt') + ')');
+      await saveCsvLocally(csv, filename, 'Teilen blockiert (' + (shareError || 'canShare lehnt ab') + ')');
       return;
     }
     await saveCsvLocally(csv, filename, 'Teilen hier nicht verfügbar');
