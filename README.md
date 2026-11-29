@@ -24,14 +24,8 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Sortierung**: umschaltbar zwischen Kategorie (A–Z), Alphabet (A–Z) und Eingabe-Reihenfolge;
   durchgestrichene (gekaufter) Artikel sinken in jeder Sortierung ans Listenende
 - **Export (📤)**: Produktdatenbank (Name, Preis, Kategorie) als CSV exportieren – lokal mit
-  Ordner-/Dateiauswahl, nach Google Drive oder nach pCloud
-- **Cloud-Anbindung**: im Export-Dialog unter „⚙️ Cloud einrichten“ die eigenen Client-IDs
-  hinterlegen (nur lokal auf dem Gerät gespeichert):
-  - Google Drive: OAuth-Client (Typ „Web“) in der Google Cloud Console, JavaScript-Origin
-    `https://embeoel.github.io`, Bereich `drive.file`
-  - pCloud: App in der pCloud-Entwicklerkonsole, Redirect-URI
-    `https://embeoel.github.io/Einkaufsliste/index.html`; beim Export öffnet sich die
-    pCloud-Login-Seite, das Token wird lokal gespeichert
+  Ordner-/Dateiauswahl oder als Download. Für ein Cloud-Backup die CSV direkt nach dem
+  Export manuell in die Drive- bzw. pCloud-App hochladen (kein App-Login nötig)
 - **Produkt-Datenbank**: gekaufte Produkte werden lokal gespeichert; ab den **ersten 3
   Buchstaben** erscheinen Vorschläge mit gespeichertem Preis – ein Klick übernimmt Name und
   Einzelpreis, das Mengenfeld bleibt leer
