@@ -55,14 +55,15 @@ python3 -m http.server 8000
 ## Struktur
 
 ```
-index.html      – UI
-css/style.css   – Styles
-js/db.js        – IndexedDB-Zugriff (Listen, Artikel, Produktkatalog)
-js/app.js       – App-Logik
+index.html      – komplette App (UI, Styles, Datenzugriff, Logik in einer Datei)
 manifest.json   – PWA-Manifest
 sw.js           – Service Worker (Offline-Cache)
 icons/          – App-Icons (erzeugt mit tools/make_icons.py)
 ```
+
+> Die gesamte App steckt bewusst in einer einzigen Datei (index.html). Damit kann der
+> Browser keine gemischten alten/neuen Versionen laden – ein häufiges Problem bei Updates
+> installierter PWAs.
 
 ## Datenmodell (IndexedDB `einkaufsliste`)
 

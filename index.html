@@ -167,9 +167,12 @@ dialog .actions.column button { width: 100%; }
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
 }
+
+.toolbar .tool-btn { flex: 1 1 30%; }
 
 .tool-btn {
   flex: 1;
@@ -184,6 +187,77 @@ dialog .actions.column button { width: 100%; }
 
 .tool-btn:hover { background: rgba(255,255,255,.35); }
 .tool-btn:disabled { opacity: .6; cursor: wait; }
+
+#productAdmin { display: flex; flex-direction: column; gap: 10px; }
+
+.admin-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-bar .tool-btn { flex: none; }
+
+#adminSearch {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 1rem;
+  width: 100%;
+}
+
+.admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.admin-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-info small { color: var(--muted); }
+
+.admin-item .edit,
+.admin-item .delete {
+  border: none;
+  background: #eef3ee;
+  color: var(--text);
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+  flex: none;
+}
+
+.admin-item .edit:hover { background: #e2f0e3; }
+.admin-item .delete:hover { background: #fdecea; color: var(--danger); }
+
+.thumb.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef3ee;
+  font-size: 1.1rem;
+}
 
 .icon-btn {
   border: none;
@@ -400,25 +474,31 @@ dialog .mode-toggle { margin: 4px 0; }
 
 .item .delete {
   border: none;
-  background: none;
-  color: var(--muted);
-  font-size: 1.1rem;
+  background: #eef3ee;
+  color: var(--text);
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 1rem;
   cursor: pointer;
-  padding: 4px;
+  padding: 0;
 }
 
-.item .delete:hover { color: var(--danger); }
+.item .delete:hover { background: #fdecea; color: var(--danger); }
 
 .item .edit {
   border: none;
-  background: none;
-  color: var(--muted);
+  background: #eef3ee;
+  color: var(--text);
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
   font-size: 1rem;
   cursor: pointer;
-  padding: 4px;
+  padding: 0;
 }
 
-.item .edit:hover { color: var(--green-dark); }
+.item .edit:hover { background: #e2f0e3; }
 
 dialog label {
   display: flex;
@@ -613,9 +693,10 @@ dialog .cancel { background: var(--border); }
       <button id="btnDeleteList" class="icon-btn danger" title="Liste löschen">🗑</button>
     </div>
     <div class="toolbar">
+      <button id="btnAdmin" class="tool-btn">🗂 Artikel</button>
+      <button id="btnExport" class="tool-btn" title="Produktdatenbank exportieren">📤 Export</button>
       <button id="btnInfo" class="tool-btn">ℹ Info</button>
       <button id="btnUpdate" class="tool-btn" title="Neueste Version suchen und automatisch installieren">🔄 Update</button>
-      <button id="btnExport" class="tool-btn" title="Produktdatenbank exportieren">📤 Export</button>
       <button id="btnExit" class="tool-btn">⏻ Beenden</button>
     </div>
     <div id="installBanner" class="install-banner" hidden>
@@ -678,6 +759,16 @@ dialog .cancel { background: var(--border); }
         <strong id="totalLeft">0,00 €</strong>
       </div>
     </div>
+
+    <section id="productAdmin" hidden>
+      <div class="admin-bar">
+        <button id="btnAdminBack" class="tool-btn">← Zurück</button>
+        <strong>Artikel verwalten</strong>
+      </div>
+      <input id="adminSearch" type="search" placeholder="Artikel suchen …">
+      <p id="adminEmpty" class="empty-hint" hidden>Noch keine Produkte gespeichert.</p>
+      <ul id="productList" class="admin-list"></ul>
+    </section>
 
     <footer class="footer" id="footerVersion"></footer>
   </main>
@@ -862,7 +953,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -886,10 +977,10 @@ const esc = (s) =>
 
 async function loadLists() {
   state.lists = (await DB.getLists()).sort((a, b) => a.createdAt - b.createdAt);
-  if (state.lists.length === 0) {
-    const first = { id: uid(), name: 'Standard', createdAt: Date.now() };
-    await DB.addList(first);
-    state.lists = [first];
+  if (!state.lists.some((l) => l.name.toLowerCase() === 'standard')) {
+    const standard = { id: uid(), name: 'Standard', createdAt: Date.now() };
+    await DB.addList(standard);
+    state.lists = (await DB.getLists()).sort((a, b) => a.createdAt - b.createdAt);
   }
   if (!state.lists.some((l) => l.id === state.currentListId)) {
     state.currentListId = state.lists[0].id;
@@ -1138,9 +1229,10 @@ function applyDialogMode(dlg, mode) {
   dlg.querySelector('[data-mode=weight]').classList.toggle('active', mode === 'weight');
   dlg.querySelector('.dlg-price-label').innerHTML =
     mode === 'weight' ? 'Kilopreis (€/kg) <span class="req">*</span>' : 'Einzelpreis (€) <span class="req">*</span>';
-  dlg.querySelector('.dlg-qty-label').textContent = mode === 'weight' ? 'Gramm' : 'Menge';
-  dlg.querySelector('[name=qty]').placeholder =
-    mode === 'weight' ? 'z. B. 500' : 'leer = Einzelpreis';
+  const qtyLabel = dlg.querySelector('.dlg-qty-label');
+  const qtyInput = dlg.querySelector('[name=qty]');
+  if (qtyLabel) qtyLabel.textContent = mode === 'weight' ? 'Gramm' : 'Menge';
+  if (qtyInput) qtyInput.placeholder = mode === 'weight' ? 'z. B. 500' : 'leer = Einzelpreis';
 }
 
 function openEditDialog(id) {
@@ -1668,6 +1760,156 @@ async function exportDatabase() {
   }
   await saveCsvLocally(csv, filename);
 }
+
+/* ---------- Artikelverwaltung ---------- */
+
+function showView(name) {
+  const admin = name === 'admin';
+  document.getElementById('productAdmin').hidden = !admin;
+  document.getElementById('itemForm').hidden = admin;
+  document.querySelector('.sort-bar').hidden = admin;
+  document.getElementById('itemList').hidden = admin;
+  document.querySelector('.totals').hidden = admin;
+  if (admin) renderAdmin();
+}
+
+async function renderAdmin() {
+  const products = await DB.getProducts();
+  const filter = document.getElementById('adminSearch').value.trim().toLowerCase();
+  const visible = products
+    .filter((p) => !filter || p.nameLower.includes(filter))
+    .sort((a, b) => collator.compare(a.name, b.name));
+  document.getElementById('adminEmpty').hidden = visible.length > 0;
+  document.getElementById('productList').innerHTML = visible
+    .map(
+      (p) => `
+      <li class="admin-item" data-name="${esc(p.name)}">
+        ${p.image
+          ? `<img class="thumb" src="${p.image}" alt="">`
+          : '<span class="thumb placeholder">🛒</span>'}
+        <div class="admin-info">
+          <strong>${esc(p.name)}</strong>
+          <small>${p.unitPrice != null ? fmt(p.unitPrice) + (p.priceType === 'weight' ? ' / kg' : '') : 'kein Preis'}${p.category ? ' · ' + esc(p.category) : ''}</small>
+        </div>
+        <button class="edit" title="Artikel bearbeiten">✎</button>
+        <button class="delete" title="Artikel löschen">✕</button>
+      </li>`
+    )
+    .join('');
+}
+
+function openProductDialog(product) {
+  const dlg = document.createElement('dialog');
+  dlg.innerHTML = `
+    <form method="dialog">
+      <strong>Artikel bearbeiten</strong>
+      <label>Produktname <span class="req">*</span>
+        <input name="name" type="text" value="${esc(product.name)}" required>
+      </label>
+      <div class="mode-toggle dialog-mode">
+        <button type="button" class="mode-btn" data-mode="piece">Stück</button>
+        <button type="button" class="mode-btn" data-mode="weight">Gewicht (kg)</button>
+      </div>
+      <label><span class="dlg-price-label">Einzelpreis (€)</span>
+        <input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${product.unitPrice ?? ''}" placeholder="0.00">
+      </label>
+      <label>Kategorie
+        <select name="category"></select>
+      </label>
+      <label>Bild
+        <span class="image-controls">
+          <img class="dlg-thumb" hidden alt="">
+          <input name="image" type="file" accept="image/*" capture="environment">
+          <button type="button" class="remove-image" hidden>Bild entfernen</button>
+        </span>
+      </label>
+      <div class="actions">
+        <button type="button" class="cancel">Abbrechen</button>
+        <button type="submit" class="confirm">Speichern</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dlg);
+  let mode = product.priceType === 'weight' ? 'weight' : 'piece';
+  applyDialogMode(dlg, mode);
+  dlg.querySelectorAll('.mode-btn').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode;
+      applyDialogMode(dlg, mode);
+    })
+  );
+  const catSelect = dlg.querySelector('select');
+  catSelect.innerHTML = categoryOptions(product.category);
+  catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
+
+  const imageInput = dlg.elements.image;
+  const dlgThumb = dlg.querySelector('.dlg-thumb');
+  const removeImageBtn = dlg.querySelector('.remove-image');
+  let pendingImage = product.image || null;
+  if (pendingImage) {
+    dlgThumb.src = pendingImage;
+    dlgThumb.hidden = false;
+    removeImageBtn.hidden = false;
+  }
+  imageInput.addEventListener('change', async () => {
+    const file = imageInput.files && imageInput.files[0];
+    if (!file) return;
+    try {
+      pendingImage = await compressImage(file);
+      dlgThumb.src = pendingImage;
+      dlgThumb.hidden = false;
+      removeImageBtn.hidden = false;
+    } catch (err) {
+      showToast('⚠️ Bild konnte nicht geladen werden');
+    }
+  });
+  removeImageBtn.addEventListener('click', () => {
+    pendingImage = null;
+    dlgThumb.hidden = true;
+    removeImageBtn.hidden = true;
+    imageInput.value = '';
+  });
+
+  dlg.querySelector('.cancel').onclick = () => dlg.close();
+  dlg.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = dlg.elements.name.value.trim();
+    const price = dlg.elements.price.value.trim();
+    if (!name) return;
+    if (price !== '' && Number(price) < 0) return;
+    const category = catSelect.value === ADD_CATEGORY ? null : catSelect.value || null;
+    const oldLower = product.nameLower;
+    const newLower = name.toLowerCase();
+    if (newLower !== oldLower) await DB.deleteProduct(oldLower);
+    await DB.upsertProduct(name, price === '' ? null : Number(price), category, mode);
+    await DB.setProductImage(name, pendingImage);
+    await loadProductImages();
+    dlg.close();
+    renderAdmin();
+  });
+  dlg.showModal();
+  dlg.elements.name.focus();
+}
+
+document.getElementById('btnAdmin').addEventListener('click', () => showView('admin'));
+document.getElementById('btnAdminBack').addEventListener('click', () => showView('list'));
+document.getElementById('adminSearch').addEventListener('input', renderAdmin);
+document.getElementById('productList').addEventListener('click', async (e) => {
+  const li = e.target.closest('li.admin-item');
+  if (!li) return;
+  const name = li.dataset.name;
+  const products = await DB.getProducts();
+  const product = products.find((p) => p.name === name);
+  if (!product) return;
+  if (e.target.closest('.edit')) {
+    openProductDialog(product);
+  } else if (e.target.closest('.delete')) {
+    if (await confirmDialog(`Produkt „${name}“ aus der Artikel-Datenbank löschen?`)) {
+      await DB.deleteProduct(product.nameLower);
+      await loadProductImages();
+      renderAdmin();
+    }
+  }
+});
 
 /* ---------- Beenden ---------- */
 
