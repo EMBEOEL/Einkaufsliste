@@ -16,6 +16,13 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Pflichtfelder**: Produktname und Einzelpreis müssen angegeben werden
 - **Berechnung**: ohne Menge gilt der Einzelpreis als Gesamtpreis, sonst Menge × Einzelpreis
 - **Gesamtkosten**: Summe aller Gesamtpreise der Liste (unten angezeigt)
+- **Kategorien**: Kategorie pro Artikel wählbar (Milchprodukte, Brot, Cerealien, Kühlregal,
+  Fleischtheke, SB-Fleisch, Fisch, Hygiene, Getränke, Tee und Kaffee, Tierbedarf) – jederzeit
+  um eigene Kategorien erweiterbar, Auswahlliste alphabetisch sortiert
+- **Sortierung**: umschaltbar zwischen Kategorie (A–Z), Alphabet (A–Z) und Eingabe-Reihenfolge;
+  durchgestrichene (gekaufter) Artikel sinken in jeder Sortierung ans Listenende
+- **Export (📤)**: Produktdatenbank (Name, Preis, Kategorie) als CSV exportieren – lokal mit
+  Ordner-/Dateiauswahl oder als Download
 - **Produkt-Datenbank**: gekaufte Produkte werden lokal gespeichert; ab den **ersten 3
   Buchstaben** erscheinen Vorschläge mit gespeichertem Preis – ein Klick übernimmt Name und
   Einzelpreis, das Mengenfeld bleibt leer

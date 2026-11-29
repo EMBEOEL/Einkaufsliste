@@ -51,21 +51,100 @@ body {
   color: var(--text);
 }
 
-.install-btn {
-  display: block;
-  width: 100%;
+.install-banner {
+  display: flex;
+  gap: 6px;
+  align-items: center;
   margin-top: 8px;
-  padding: 10px;
+}
+
+.install-btn {
+  flex: 1;
   border: none;
   border-radius: 8px;
   background: #fff;
   color: var(--green-dark);
   font-size: 1rem;
   font-weight: 600;
+  padding: 10px;
   cursor: pointer;
 }
 
 .install-btn:hover { background: #e8f5e9; }
+
+.install-dismiss {
+  border: none;
+  border-radius: 8px;
+  background: rgba(255,255,255,.2);
+  color: #fff;
+  width: 40px;
+  height: 40px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.install-dismiss:hover { background: rgba(255,255,255,.35); }
+
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sort-bar label {
+  font-size: .75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.sort-bar select {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: .95rem;
+  background: var(--card);
+  color: var(--text);
+}
+
+.item .cat {
+  font-size: .72rem;
+  color: var(--muted);
+}
+
+.suggestions .sug-cat {
+  color: var(--muted);
+  font-weight: normal;
+  font-size: .8em;
+}
+
+.field select {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 1rem;
+  width: 100%;
+  background: var(--card);
+  color: var(--text);
+}
+
+dialog select {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 1rem;
+  background: var(--card);
+  color: var(--text);
+}
+
+dialog .actions.column {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+dialog .actions.column button { width: 100%; }
 
 .ios-hint {
   margin: 8px 0 0;
@@ -149,6 +228,8 @@ main {
 .field input:focus { outline: 2px solid var(--green); border-color: transparent; }
 
 .name-field { position: relative; }
+
+.category-field { grid-column: 1 / -1; }
 
 .suggestions {
   position: absolute;

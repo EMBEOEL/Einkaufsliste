@@ -23,9 +23,13 @@
     <div class="toolbar">
       <button id="btnInfo" class="tool-btn">ℹ Info</button>
       <button id="btnUpdate" class="tool-btn" title="Neueste Version suchen und automatisch installieren">🔄 Update</button>
+      <button id="btnExport" class="tool-btn" title="Produktdatenbank exportieren">📤 Export</button>
       <button id="btnExit" class="tool-btn">⏻ Beenden</button>
     </div>
-    <button id="btnInstall" class="install-btn" hidden>📲 App installieren</button>
+    <div id="installBanner" class="install-banner" hidden>
+      <button id="btnInstall" class="install-btn">📲 App installieren</button>
+      <button id="installDismiss" class="install-dismiss" title="Installations-Hinweis ausblenden">✕</button>
+    </div>
     <p id="iosHint" class="ios-hint" hidden>iPhone/iPad: Zum Installieren im Safari-Menü „Zum Home-Bildschirm“ wählen.</p>
   </header>
 
@@ -35,6 +39,10 @@
         <label for="inputName">Produktname <span class="req">*</span></label>
         <input id="inputName" type="text" placeholder="z. B. Milch" required>
         <ul id="suggestions" class="suggestions" hidden></ul>
+      </div>
+      <div class="field category-field">
+        <label for="inputCategory">Kategorie</label>
+        <select id="inputCategory"></select>
       </div>
       <div class="field price-field">
         <label for="inputPrice">Einzelpreis (€) <span class="req">*</span></label>
@@ -46,6 +54,15 @@
       </div>
       <button type="submit" class="add-btn">Hinzufügen</button>
     </form>
+
+    <div class="sort-bar">
+      <label for="sortSelect">Sortierung</label>
+      <select id="sortSelect">
+        <option value="kategorie">Kategorie (A–Z)</option>
+        <option value="alpha">Alphabetisch (A–Z)</option>
+        <option value="eingabe">Eingabe-Reihenfolge</option>
+      </select>
+    </div>
 
     <p id="emptyHint" class="empty-hint" hidden>Noch keine Artikel auf dieser Liste.</p>
 

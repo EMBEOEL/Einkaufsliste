@@ -4,10 +4,14 @@ const state = {
   lists: [],
   currentListId: null,
   items: [],
+  categories: [],
 };
 
+const collator = new Intl.Collator('de', { sensitivity: 'base' });
+const ADD_CATEGORY = '__add__';
+
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.3.5';
+const APP_VERSION = '1.4.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -125,10 +129,57 @@ async function deleteList() {
   await loadItems();
 }
 
+/* ---------- Kategorien ---------- */
+
+async function loadCategories() {
+  state.categories = (await DB.getCategories())
+    .map((c) => c.name)
+    .sort(collator.compare);
+}
+
+function categoryOptions(selected) {
+  return [
+    `<option value=""${!selected ? ' selected' : ''}>– keine –</option>`,
+    ...state.categories.map(
+      (c) => `<option value="${esc(c)}"${c === selected ? ' selected' : ''}>${esc(c)}</option>`
+    ),
+    `<option value="${ADD_CATEGORY}">＋ Neue Kategorie …</option>`,
+  ].join('');
+}
+
+async function handleCategoryChange(select) {
+  if (select.value !== ADD_CATEGORY) return;
+  const name = await promptDialog('Name der neuen Kategorie:');
+  if (!name) {
+    select.value = '';
+    return;
+  }
+  if (state.categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+    select.value = state.categories.find((c) => c.toLowerCase() === name.toLowerCase());
+    return;
+  }
+  await DB.addCategory(name);
+  await loadCategories();
+  select.innerHTML = categoryOptions(name);
+}
+
 /* ---------- Artikel ---------- */
 
+function sortItems(items) {
+  const mode = localStorage.getItem('sortMode') || 'kategorie';
+  return items.slice().sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (mode === 'alpha') return collator.compare(a.name, b.name);
+    if (mode === 'kategorie') {
+      const c = collator.compare(a.category || '\uffff', b.category || '\uffff');
+      if (c !== 0) return c;
+    }
+    return a.createdAt - b.createdAt;
+  });
+}
+
 async function loadItems() {
-  state.items = (await DB.getItems(state.currentListId)).sort((a, b) => a.createdAt - b.createdAt);
+  state.items = await DB.getItems(state.currentListId);
   renderItems();
 }
 
@@ -136,7 +187,7 @@ function renderItems() {
   const ul = document.getElementById('itemList');
   const hint = document.getElementById('emptyHint');
   hint.hidden = state.items.length > 0;
-  ul.innerHTML = state.items
+  ul.innerHTML = sortItems(state.items)
     .map(
       (it) => `
       <li class="item${it.done ? ' done' : ''}" data-id="${esc(it.id)}">
@@ -144,6 +195,7 @@ function renderItems() {
         <div class="cell name-cell">
           <span class="col-label">Produkt</span>
           <span class="name" title="Zum Abhählen/Abwählen anklicken">${esc(it.name)}</span>
+          ${it.category ? `<span class="cat">${esc(it.category)}</span>` : ''}
         </div>
         <div class="cell">
           <span class="col-label">Einzelpreis</span>
@@ -196,12 +248,18 @@ function openEditDialog(id) {
       <label>Menge
         <input name="qty" type="number" min="0" step="any" inputmode="decimal" value="${item.quantity ?? ''}" placeholder="leer = Einzelpreis">
       </label>
+      <label>Kategorie
+        <select name="category"></select>
+      </label>
       <div class="actions">
         <button type="button" class="cancel">Abbrechen</button>
         <button type="submit" class="confirm">Speichern</button>
       </div>
     </form>`;
   document.body.appendChild(dlg);
+  const catSelect = dlg.querySelector('select');
+  catSelect.innerHTML = categoryOptions(item.category);
+  catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
   dlg.querySelector('.cancel').onclick = () => dlg.close();
   dlg.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -213,8 +271,9 @@ function openEditDialog(id) {
     item.name = name;
     item.unitPrice = Number(price);
     item.quantity = qty === '' ? null : Number(qty);
+    item.category = catSelect.value || null;
     await DB.putItem(item);
-    await DB.upsertProduct(name, item.unitPrice);
+    await DB.upsertProduct(name, item.unitPrice, item.category);
     dlg.close();
     renderItems();
   });
@@ -267,8 +326,8 @@ async function showSuggestions() {
   if (matches.length === 0) { box.hidden = true; box.innerHTML = ''; return; }
   box.innerHTML = matches
     .map(
-      (p) => `<li data-name="${esc(p.name)}" data-price="${p.unitPrice ?? ''}">
-        <span>${esc(p.name)}</span>
+      (p) => `<li data-name="${esc(p.name)}" data-price="${p.unitPrice ?? ''}" data-category="${esc(p.category || '')}">
+        <span>${esc(p.name)}${p.category ? ` <small class="sug-cat">${esc(p.category)}</small>` : ''}</span>
         <span class="price">${p.unitPrice != null ? fmt(p.unitPrice) : '–'}</span>
       </li>`
     )
@@ -289,16 +348,19 @@ async function submitItem(e) {
   const nameInput = document.getElementById('inputName');
   const priceInput = document.getElementById('inputPrice');
   const qtyInput = document.getElementById('inputQty');
+  const catSelect = document.getElementById('inputCategory');
   const name = nameInput.value.trim();
   const price = priceInput.value.trim();
   if (!name || price === '' || Number(price) < 0) return;
+  const category = catSelect.value === ADD_CATEGORY ? null : catSelect.value || null;
 
   const existing = state.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
   if (existing) {
     existing.unitPrice = Number(price);
     if (qtyInput.value !== '') existing.quantity = Number(qtyInput.value);
+    if (category) existing.category = category;
     await DB.putItem(existing);
-    await DB.upsertProduct(name, existing.unitPrice);
+    await DB.upsertProduct(name, existing.unitPrice, existing.category);
   } else {
     const item = {
       id: uid(),
@@ -306,11 +368,12 @@ async function submitItem(e) {
       name,
       unitPrice: Number(price),
       quantity: qtyInput.value === '' ? null : Number(qtyInput.value),
+      category,
       done: false,
       createdAt: Date.now(),
     };
     await DB.addItem(item);
-    await DB.upsertProduct(name, item.unitPrice);
+    await DB.upsertProduct(name, item.unitPrice, item.category);
   }
   nameInput.value = '';
   priceInput.value = '';
@@ -358,6 +421,8 @@ document.getElementById('suggestions').addEventListener('mousedown', (e) => {
     document.getElementById('inputPrice').value = Number(li.dataset.price).toFixed(2);
   }
   document.getElementById('inputQty').value = '';
+  const catSelect = document.getElementById('inputCategory');
+  catSelect.value = li.dataset.category || '';
   hideSuggestions();
 });
 
@@ -385,6 +450,19 @@ document.getElementById('btnNewList').addEventListener('click', newList);
 document.getElementById('btnRenameList').addEventListener('click', renameList);
 document.getElementById('btnDeleteList').addEventListener('click', deleteList);
 document.getElementById('btnInfo').addEventListener('click', openInfoDialog);
+
+document.getElementById('btnExport').addEventListener('click', exportDatabase);
+
+document.getElementById('inputCategory').addEventListener('change', (e) =>
+  handleCategoryChange(e.target)
+);
+
+const sortSelect = document.getElementById('sortSelect');
+sortSelect.value = localStorage.getItem('sortMode') || 'kategorie';
+sortSelect.addEventListener('change', () => {
+  localStorage.setItem('sortMode', sortSelect.value);
+  renderItems();
+});
 
 document.getElementById('footerVersion').textContent = `Version ${APP_VERSION}`;
 
@@ -495,6 +573,100 @@ if (justUpdated) {
   showToast(`✓ Aktualisiert auf Version ${justUpdated}`);
 }
 
+/* ---------- Export ---------- */
+
+function csvCell(value) {
+  const s = String(value ?? '');
+  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function buildProductsCsv(products) {
+  const rows = products
+    .slice()
+    .sort((a, b) => collator.compare(a.name, b.name))
+    .map((p) =>
+      [
+        p.name,
+        p.unitPrice != null ? p.unitPrice.toFixed(2).replace('.', ',') : '',
+        p.category || '',
+      ]
+        .map(csvCell)
+        .join(';')
+    );
+  return ['\ufeffName;Preis;Kategorie', ...rows].join('\r\n');
+}
+
+function storageChoiceDialog() {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.innerHTML = `
+      <form method="dialog">
+        <strong>Wohin exportieren?</strong>
+        <div class="actions column">
+          <button type="submit" class="confirm" value="local">💾 Lokal / Ordner wählen</button>
+          <button type="submit" class="cancel" value="gdrive">☁️ Google Drive</button>
+          <button type="submit" class="cancel" value="pcloud">☁️ pCloud</button>
+          <button type="button" class="cancel" value="">Abbrechen</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    dlg.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      resolve(e.submitter ? e.submitter.value : '');
+      dlg.close();
+    });
+    dlg.addEventListener('close', () => {
+      dlg.remove();
+      resolve(null);
+    });
+    dlg.showModal();
+  });
+}
+
+async function saveCsvLocally(csv, filename) {
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: 'CSV-Datei', accept: { 'text/csv': ['.csv'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(csv);
+      await writable.close();
+      showToast(`✓ Gespeichert: ${filename}`);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`✓ Heruntergeladen: ${filename}`);
+}
+
+async function exportDatabase() {
+  const products = await DB.getProducts();
+  if (products.length === 0) {
+    showToast('Noch keine Produkte in der Datenbank');
+    return;
+  }
+  const choice = await storageChoiceDialog();
+  if (!choice) return;
+  const csv = buildProductsCsv(products);
+  const date = new Date().toISOString().slice(0, 10);
+  const filename = `einkaufsliste-produkte-${date}.csv`;
+  if (choice === 'local') {
+    await saveCsvLocally(csv, filename);
+    return;
+  }
+  showToast('☁️ Cloud-Ziel noch nicht verbunden – Datei wird lokal gespeichert');
+  await saveCsvLocally(csv, filename);
+}
+
 /* ---------- Beenden ---------- */
 
 document.getElementById('btnExit').addEventListener('click', async () => {
@@ -520,6 +692,7 @@ if ('serviceWorker' in navigator) {
 
 /* ---------- Installation (PWA) ---------- */
 
+const installBanner = document.getElementById('installBanner');
 const installBtn = document.getElementById('btnInstall');
 const iosHint = document.getElementById('iosHint');
 let deferredInstallPrompt = null;
@@ -538,7 +711,7 @@ async function detectInstalledApp() {
     appAlreadyInstalled = true;
   }
   if (appAlreadyInstalled) {
-    installBtn.hidden = true;
+    installBanner.hidden = true;
     iosHint.hidden = true;
   }
 }
@@ -548,8 +721,15 @@ detectInstalledApp();
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
-  if (!appAlreadyInstalled) installBtn.hidden = false;
+  if (!appAlreadyInstalled && localStorage.getItem('installDismissed') !== '1') {
+    installBanner.hidden = false;
+  }
   iosHint.hidden = true;
+});
+
+document.getElementById('installDismiss').addEventListener('click', () => {
+  installBanner.hidden = true;
+  localStorage.setItem('installDismissed', '1');
 });
 
 installBtn.addEventListener('click', async () => {
@@ -561,7 +741,7 @@ installBtn.addEventListener('click', async () => {
 });
 
 window.addEventListener('appinstalled', () => {
-  installBtn.hidden = true;
+  installBanner.hidden = true;
   appAlreadyInstalled = true;
 });
 
@@ -571,4 +751,7 @@ if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigato
 }
 
 state.currentListId = localStorage.getItem('currentListId');
+loadCategories().then(() => {
+  document.getElementById('inputCategory').innerHTML = categoryOptions('');
+});
 loadLists().then(loadItems);

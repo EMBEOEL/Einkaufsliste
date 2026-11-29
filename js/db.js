@@ -1,7 +1,21 @@
 'use strict';
 
 const DB_NAME = 'einkaufsliste';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+
+const DEFAULT_CATEGORIES = [
+  'Brot',
+  'Cerealien',
+  'Fisch',
+  'Fleischtheke',
+  'Getränke',
+  'Hygiene',
+  'Kühlregal',
+  'Milchprodukte',
+  'SB-Fleisch',
+  'Tee und Kaffee',
+  'Tierbedarf',
+];
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -19,6 +33,13 @@ function openDB() {
       if (!db.objectStoreNames.contains('products')) {
         const products = db.createObjectStore('products', { keyPath: 'nameLower' });
         products.createIndex('nameLower', 'nameLower');
+      }
+      if (!db.objectStoreNames.contains('categories')) {
+        const categories = db.createObjectStore('categories', { keyPath: 'nameLower' });
+        categories.createIndex('nameLower', 'nameLower');
+        for (const name of DEFAULT_CATEGORIES) {
+          categories.put({ nameLower: name.toLowerCase(), name });
+        }
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -91,16 +112,33 @@ const DB = {
       reqAsPromise(s.index('nameLower').getAll(IDBKeyRange.bound(prefix, prefix + '\uffff')))
     ),
 
-  upsertProduct: (name, unitPrice) =>
+  getProducts: () =>
+    withStore('products', 'readonly', (s) => reqAsPromise(s.getAll())),
+
+  upsertProduct: (name, unitPrice, category) =>
     withStore('products', 'readwrite', async (s) => {
       const nameLower = name.trim().toLowerCase();
       const existing = await reqAsPromise(s.get(nameLower));
       if (existing) {
         if (unitPrice !== null && unitPrice !== undefined) existing.unitPrice = unitPrice;
+        if (category) existing.category = category;
         s.put(existing);
       } else {
-        s.put({ nameLower, name: name.trim(), unitPrice: unitPrice ?? null });
+        s.put({
+          nameLower,
+          name: name.trim(),
+          unitPrice: unitPrice ?? null,
+          category: category || null,
+        });
       }
+    }),
+
+  getCategories: () =>
+    withStore('categories', 'readonly', (s) => reqAsPromise(s.getAll())),
+
+  addCategory: (name) =>
+    withStore('categories', 'readwrite', (s) => {
+      s.put({ nameLower: name.trim().toLowerCase(), name: name.trim() });
     }),
 };
 
