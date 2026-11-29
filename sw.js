@@ -1,10 +1,7 @@
-const CACHE_NAME = 'einkaufsliste-v17';
+const CACHE_NAME = 'einkaufsliste-v18';
 const ASSETS = [
   './',
   './index.html',
-  './css/style.css',
-  './js/db.js',
-  './js/app.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
