@@ -10,6 +10,8 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <style>
+[hidden] { display: none !important; }
+
 :root {
   --green: #2e7d32;
   --green-dark: #1b5e20;
@@ -944,6 +946,24 @@ window.DB = DB;
   <script>
 'use strict';
 
+window.addEventListener('error', (e) => {
+  const t = document.createElement('div');
+  t.className = 'toast error-toast';
+  t.textContent = '⚠️ Fehler: ' + (e.message || 'unbekannt');
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => t.remove(), 8000);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason || 'unbekannt');
+  const t = document.createElement('div');
+  t.className = 'toast error-toast';
+  t.textContent = '⚠️ Fehler: ' + reason;
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => t.remove(), 8000);
+});
+
 const state = {
   lists: [],
   currentListId: null,
@@ -956,7 +976,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1286,7 +1306,8 @@ function openEditDialog(id) {
   catSelect.innerHTML = categoryOptions(item.category);
   catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
 
-  const imageInput = dlg.elements.image;
+  const dlgForm = dlg.querySelector('form');
+  const imageInput = dlgForm.elements.image;
   const dlgThumb = dlg.querySelector('.dlg-thumb');
   const removeImageBtn = dlg.querySelector('.remove-image');
   let pendingImage = state.productImages[item.name.toLowerCase()] || null;
@@ -1317,9 +1338,9 @@ function openEditDialog(id) {
   dlg.querySelector('.cancel').onclick = () => dlg.close();
   dlg.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = dlg.elements.name.value.trim();
-    const price = dlg.elements.price.value.trim();
-    const qty = dlg.elements.qty.value.trim();
+    const name = dlgForm.elements.name.value.trim();
+    const price = dlgForm.elements.price.value.trim();
+    const qty = dlgForm.elements.qty.value.trim();
     if (!name || price === '' || Number(price) < 0) return;
     if (qty !== '' && Number(qty) < 0) return;
     if (dlgMode === 'weight' && (qty === '' || Number(qty) <= 0)) return;
@@ -1340,7 +1361,7 @@ function openEditDialog(id) {
     renderItems();
   });
   dlg.showModal();
-  dlg.elements.name.focus();
+  dlgForm.elements.name.focus();
 }
 
 function startInlineEdit(span, item, field, { min, step }) {
@@ -1754,7 +1775,7 @@ async function saveCsvLocally(csv, filename) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast(`✓ Heruntergeladen: ${filename}`);
+  showToast(`✓ Heruntergeladen: ${filename} (in Downloads)`);
 }
 
 function cleanupOldCloudData() {
@@ -1776,7 +1797,7 @@ async function exportDatabase() {
     const filename = `einkaufsliste-produkte-${date}.csv`;
     const file = new File([csv], filename, { type: 'text/csv;charset=utf-8' });
 
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (navigator.share) {
       try {
         await navigator.share({
           files: [file],
@@ -1878,7 +1899,8 @@ function openProductDialog(product) {
   catSelect.innerHTML = categoryOptions(product.category);
   catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
 
-  const imageInput = dlg.elements.image;
+  const dlgForm = dlg.querySelector('form');
+  const imageInput = dlgForm.elements.image;
   const dlgThumb = dlg.querySelector('.dlg-thumb');
   const removeImageBtn = dlg.querySelector('.remove-image');
   let pendingImage = product.image || null;
@@ -1909,8 +1931,8 @@ function openProductDialog(product) {
   dlg.querySelector('.cancel').onclick = () => dlg.close();
   dlg.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = dlg.elements.name.value.trim();
-    const price = dlg.elements.price.value.trim();
+    const name = dlgForm.elements.name.value.trim();
+    const price = dlgForm.elements.price.value.trim();
     if (!name) return;
     if (price !== '' && Number(price) < 0) return;
     const category = catSelect.value === ADD_CATEGORY ? null : catSelect.value || null;
@@ -1924,7 +1946,7 @@ function openProductDialog(product) {
     renderAdmin();
   });
   dlg.showModal();
-  dlg.elements.name.focus();
+  dlgForm.elements.name.focus();
 }
 
 document.getElementById('btnAdmin').addEventListener('click', () => {
