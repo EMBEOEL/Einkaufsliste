@@ -850,7 +850,12 @@ async function withStore(store, mode, fn) {
     return await new Promise((resolve, reject) => {
       const t = db.transaction(store, mode);
       let value;
-      t.oncomplete = () => resolve(value);
+      t.oncomplete = () => {
+        if (mode === 'readwrite' && typeof scheduleExportCacheRebuild === 'function') {
+          scheduleExportCacheRebuild();
+        }
+        resolve(value);
+      };
       t.onerror = () => reject(t.error);
       t.onabort = () => reject(t.error);
       Promise.resolve(fn(t.objectStore(store)))
@@ -978,7 +983,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.12.3';
+const APP_VERSION = '1.13.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1799,39 +1804,70 @@ function cleanupOldCloudData() {
   );
 }
 
-async function exportDatabase() {
-  try {
-    const products = await DB.getProducts();
-    if (products.length === 0) {
-      showToast('Noch keine Produkte in der Datenbank');
-      return;
-    }
-    const csv = buildProductsCsv(products);
-    const date = new Date().toISOString().slice(0, 10);
-    const filename = `einkaufsliste-produkte-${date}.csv`;
-    const file = new File([csv], filename, { type: 'text/csv;charset=utf-8' });
+let exportCache = null;
+let exportCacheTimer = null;
 
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: 'Einkaufsliste-Backup',
-          text: 'Backup der Produktdatenbank',
-        });
-        showToast('✓ Backup geteilt');
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') {
-          showToast('Export abgebrochen');
-          return;
-        }
-        await saveCsvLocally(csv, filename, 'Teilen blockiert (' + (err && err.name ? err.name : 'Fehler') + ')');
+function scheduleExportCacheRebuild() {
+  if (exportCacheTimer) clearTimeout(exportCacheTimer);
+  exportCacheTimer = setTimeout(async () => {
+    try {
+      const products = await DB.getProducts();
+      if (!products.length) {
+        exportCache = null;
         return;
       }
+      exportCache = {
+        csv: buildProductsCsv(products),
+        filename: `einkaufsliste-produkte-${new Date().toISOString().slice(0, 10)}.csv`,
+      };
+    } catch (err) {
+      exportCache = null;
+    }
+  }, 400);
+}
+
+async function exportDatabase() {
+  try {
+    let csv, filename;
+    if (exportCache) {
+      ({ csv, filename } = exportCache);
     } else {
-      await saveCsvLocally(csv, filename, 'Teilen hier nicht verfügbar');
+      const products = await DB.getProducts();
+      if (!products.length) {
+        showToast('Noch keine Produkte in der Datenbank');
+        return;
+      }
+      csv = buildProductsCsv(products);
+      filename = `einkaufsliste-produkte-${new Date().toISOString().slice(0, 10)}.csv`;
+    }
+    if (navigator.share) {
+      const variants = [
+        new File([csv], filename, { type: 'text/csv;charset=utf-8' }),
+        new File([csv], filename, { type: 'text/plain' }),
+      ];
+      let shareError = null;
+      for (const file of variants) {
+        if (navigator.canShare && !navigator.canShare({ files: [file] })) continue;
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Einkaufsliste-Backup',
+            text: 'Backup der Produktdatenbank',
+          });
+          showToast('✓ Backup geteilt');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            showToast('Export abgebrochen');
+            return;
+          }
+          shareError = err && err.name ? err.name : 'Fehler';
+        }
+      }
+      await saveCsvLocally(csv, filename, 'Teilen blockiert (' + (shareError || 'unbekannt') + ')');
       return;
     }
+    await saveCsvLocally(csv, filename, 'Teilen hier nicht verfügbar');
   } catch (err) {
     showToast('⚠️ Export fehlgeschlagen: ' + (err && err.message ? err.message : err));
   }
@@ -2102,6 +2138,7 @@ if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigato
 
 state.currentListId = localStorage.getItem('currentListId');
 cleanupOldCloudData();
+scheduleExportCacheRebuild();
 loadCategories().then(() => {
   document.getElementById('inputCategory').innerHTML = categoryOptions('');
 });
