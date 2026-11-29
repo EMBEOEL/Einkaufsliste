@@ -335,6 +335,24 @@ dialog label input { color: var(--text); }
 
 .info-line.muted { color: var(--muted); font-size: .85rem; }
 
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  background: var(--green-dark);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.3);
+  opacity: 0;
+  transition: opacity .3s, transform .3s;
+  z-index: 110;
+  font-size: .95rem;
+}
+
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
 .exit-overlay {
   position: fixed;
   inset: 0;

@@ -7,7 +7,7 @@ const state = {
 };
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -397,30 +397,79 @@ function showUpdateStatus(text) {
   updateBtn.title = text;
 }
 
-updateBtn.addEventListener('click', async () => {
-  if (!('serviceWorker' in navigator)) return;
-  updateBtn.disabled = true;
-  showUpdateStatus('⏳');
+function showToast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 400);
+  }, 4000);
+}
+
+async function fetchRemoteVersion() {
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
-    if (reg) {
-      if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
-      await reg.update();
-      if (reg.installing) {
-        await new Promise((resolve) => {
-          reg.installing.addEventListener('statechange', (e) => {
-            if (e.target.state === 'activated' || e.target.state === 'redundant') resolve();
-          });
-        });
-      }
-    }
-    location.reload();
+    const res = await fetch('manifest.json?ts=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()).version || null;
   } catch (err) {
-    showUpdateStatus('⚠️');
-    updateBtn.disabled = false;
-    setTimeout(() => showUpdateStatus('🔄'), 3000);
+    return null;
   }
+}
+
+async function updateServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return;
+  if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
+  await reg.update().catch(() => {});
+  if (reg.installing) {
+    await new Promise((resolve) => {
+      reg.installing.addEventListener('statechange', (e) => {
+        if (e.target.state === 'activated' || e.target.state === 'redundant') resolve();
+      });
+    });
+  }
+}
+
+function resetUpdateBtn() {
+  updateBtn.disabled = false;
+  showUpdateStatus('🔄 Update');
+}
+
+updateBtn.addEventListener('click', async () => {
+  updateBtn.disabled = true;
+  showUpdateStatus('⏳ …');
+  const remoteVersion = await fetchRemoteVersion();
+  if (!remoteVersion) {
+    showUpdateStatus('⚠️ offline');
+    setTimeout(resetUpdateBtn, 3000);
+    return;
+  }
+  if (remoteVersion === APP_VERSION) {
+    await updateServiceWorker();
+    showUpdateStatus('✓ aktuell');
+    setTimeout(resetUpdateBtn, 3000);
+    return;
+  }
+  await updateServiceWorker();
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+  } catch (err) {
+    /* Reload lädt ohnehin network-first */
+  }
+  sessionStorage.setItem('justUpdated', remoteVersion);
+  location.reload();
 });
+
+const justUpdated = sessionStorage.getItem('justUpdated');
+if (justUpdated) {
+  sessionStorage.removeItem('justUpdated');
+  showToast(`✓ Aktualisiert auf Version ${justUpdated}`);
+}
 
 /* ---------- Beenden ---------- */
 
