@@ -571,6 +571,18 @@ dialog label input { color: var(--text); }
 
 .image-controls input[type=file] { font-size: .85rem; }
 
+.pick-btn {
+  border: none;
+  border-radius: 8px;
+  background: var(--green);
+  color: #fff;
+  padding: 8px 14px;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.pick-btn:hover { background: var(--green-dark); }
+
 .dlg-thumb {
   width: 48px;
   height: 48px;
@@ -947,21 +959,11 @@ window.DB = DB;
 'use strict';
 
 window.addEventListener('error', (e) => {
-  const t = document.createElement('div');
-  t.className = 'toast error-toast';
-  t.textContent = '⚠️ Fehler: ' + (e.message || 'unbekannt');
-  document.body.appendChild(t);
-  setTimeout(() => t.classList.add('show'), 10);
-  setTimeout(() => t.remove(), 8000);
+  showToast('⚠️ Fehler: ' + (e.message || 'unbekannt'), true);
 });
 window.addEventListener('unhandledrejection', (e) => {
   const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason || 'unbekannt');
-  const t = document.createElement('div');
-  t.className = 'toast error-toast';
-  t.textContent = '⚠️ Fehler: ' + reason;
-  document.body.appendChild(t);
-  setTimeout(() => t.classList.add('show'), 10);
-  setTimeout(() => t.remove(), 8000);
+  showToast('⚠️ Fehler: ' + reason, true);
 });
 
 const state = {
@@ -976,7 +978,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.12.1';
+const APP_VERSION = '1.12.2';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1281,7 +1283,10 @@ function openEditDialog(id) {
       <label>Bild
         <span class="image-controls">
           <img class="dlg-thumb" hidden alt="">
-          <input name="image" type="file" accept="image/*">
+          <button type="button" class="pick-btn pick-camera">📷 Kamera</button>
+          <button type="button" class="pick-btn pick-gallery">🖼️ Galerie</button>
+          <input name="imageCamera" type="file" accept="image/*" capture="environment" hidden>
+          <input name="imageGallery" type="file" accept="image/*" hidden>
           <button type="button" class="remove-image" hidden>Bild entfernen</button>
         </span>
       </label>
@@ -1307,7 +1312,8 @@ function openEditDialog(id) {
   catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
 
   const dlgForm = dlg.querySelector('form');
-  const imageInput = dlgForm.elements.image;
+  const camInput = dlgForm.elements.imageCamera;
+  const galInput = dlgForm.elements.imageGallery;
   const dlgThumb = dlg.querySelector('.dlg-thumb');
   const removeImageBtn = dlg.querySelector('.remove-image');
   let pendingImage = state.productImages[item.name.toLowerCase()] || null;
@@ -1316,8 +1322,8 @@ function openEditDialog(id) {
     dlgThumb.hidden = false;
     removeImageBtn.hidden = false;
   }
-  imageInput.addEventListener('change', async () => {
-    const file = imageInput.files && imageInput.files[0];
+  const handleImageFile = async (input) => {
+    const file = input.files && input.files[0];
     if (!file) return;
     try {
       pendingImage = await compressImage(file);
@@ -1327,12 +1333,18 @@ function openEditDialog(id) {
     } catch (err) {
       showToast('⚠️ Bild konnte nicht geladen werden');
     }
-  });
+    input.value = '';
+  };
+  camInput.addEventListener('change', () => handleImageFile(camInput));
+  galInput.addEventListener('change', () => handleImageFile(galInput));
+  dlg.querySelector('.pick-camera').addEventListener('click', () => camInput.click());
+  dlg.querySelector('.pick-gallery').addEventListener('click', () => galInput.click());
   removeImageBtn.addEventListener('click', () => {
     pendingImage = null;
     dlgThumb.hidden = true;
     removeImageBtn.hidden = true;
-    imageInput.value = '';
+    camInput.value = '';
+    galInput.value = '';
   });
 
   dlg.querySelector('.cancel').onclick = () => dlg.close();
@@ -1631,16 +1643,18 @@ function showUpdateStatus(text) {
   updateBtn.title = text;
 }
 
-function showToast(text) {
+function showToast(text, isError) {
+  const count = document.querySelectorAll('.toast').length;
   const t = document.createElement('div');
-  t.className = 'toast';
+  t.className = 'toast' + (isError ? ' error-toast' : '');
   t.textContent = text;
+  t.style.bottom = `calc(96px + ${count * 64}px)`;
   document.body.appendChild(t);
   setTimeout(() => t.classList.add('show'), 10);
   setTimeout(() => {
     t.classList.remove('show');
     setTimeout(() => t.remove(), 400);
-  }, 4000);
+  }, 5000);
 }
 
 async function fetchRemoteVersion() {
@@ -1811,10 +1825,10 @@ async function exportDatabase() {
           showToast('Export abgebrochen');
           return;
         }
-        showToast('ℹ️ Teilen hier nicht möglich – Datei wird lokal gespeichert');
+        showToast('ℹ️ Teilen hier nicht möglich (' + (err && err.name ? err.name : 'Fehler') + ') – speichere lokal');
       }
     } else {
-      showToast('ℹ️ Teilen wird von diesem Browser nicht unterstützt – Datei wird lokal gespeichert');
+      showToast('ℹ️ Teilen wird hier nicht unterstützt – speichere lokal');
     }
     await saveCsvLocally(csv, filename);
   } catch (err) {
@@ -1880,7 +1894,10 @@ function openProductDialog(product) {
       <label>Bild
         <span class="image-controls">
           <img class="dlg-thumb" hidden alt="">
-          <input name="image" type="file" accept="image/*">
+          <button type="button" class="pick-btn pick-camera">📷 Kamera</button>
+          <button type="button" class="pick-btn pick-gallery">🖼️ Galerie</button>
+          <input name="imageCamera" type="file" accept="image/*" capture="environment" hidden>
+          <input name="imageGallery" type="file" accept="image/*" hidden>
           <button type="button" class="remove-image" hidden>Bild entfernen</button>
         </span>
       </label>
@@ -1903,7 +1920,8 @@ function openProductDialog(product) {
   catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
 
   const dlgForm = dlg.querySelector('form');
-  const imageInput = dlgForm.elements.image;
+  const camInput = dlgForm.elements.imageCamera;
+  const galInput = dlgForm.elements.imageGallery;
   const dlgThumb = dlg.querySelector('.dlg-thumb');
   const removeImageBtn = dlg.querySelector('.remove-image');
   let pendingImage = product.image || null;
@@ -1912,8 +1930,8 @@ function openProductDialog(product) {
     dlgThumb.hidden = false;
     removeImageBtn.hidden = false;
   }
-  imageInput.addEventListener('change', async () => {
-    const file = imageInput.files && imageInput.files[0];
+  const handleImageFile = async (input) => {
+    const file = input.files && input.files[0];
     if (!file) return;
     try {
       pendingImage = await compressImage(file);
@@ -1923,12 +1941,18 @@ function openProductDialog(product) {
     } catch (err) {
       showToast('⚠️ Bild konnte nicht geladen werden');
     }
-  });
+    input.value = '';
+  };
+  camInput.addEventListener('change', () => handleImageFile(camInput));
+  galInput.addEventListener('change', () => handleImageFile(galInput));
+  dlg.querySelector('.pick-camera').addEventListener('click', () => camInput.click());
+  dlg.querySelector('.pick-gallery').addEventListener('click', () => galInput.click());
   removeImageBtn.addEventListener('click', () => {
     pendingImage = null;
     dlgThumb.hidden = true;
     removeImageBtn.hidden = true;
-    imageInput.value = '';
+    camInput.value = '';
+    galInput.value = '';
   });
 
   dlg.querySelector('.cancel').onclick = () => dlg.close();
