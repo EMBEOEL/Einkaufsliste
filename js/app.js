@@ -11,7 +11,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -606,6 +606,7 @@ function storageChoiceDialog() {
           <button type="submit" class="confirm" value="local">💾 Lokal / Ordner wählen</button>
           <button type="submit" class="cancel" value="gdrive">☁️ Google Drive</button>
           <button type="submit" class="cancel" value="pcloud">☁️ pCloud</button>
+          <button type="submit" class="cancel" value="settings">⚙️ Cloud einrichten</button>
           <button type="button" class="cancel" value="">Abbrechen</button>
         </div>
       </form>`;
@@ -648,6 +649,122 @@ async function saveCsvLocally(csv, filename) {
   showToast(`✓ Heruntergeladen: ${filename}`);
 }
 
+/* ---------- Cloud (Google Drive & pCloud) ---------- */
+
+const CLOUD_KEY = {
+  googleClientId: 'cloud:googleClientId',
+  pcloudClientId: 'cloud:pcloudClientId',
+  pcloudToken: 'cloud:pcloudToken',
+};
+
+const getCloudSetting = (key) => localStorage.getItem(CLOUD_KEY[key]) || '';
+
+function openCloudSettings() {
+  const dlg = document.createElement('dialog');
+  dlg.innerHTML = `
+    <form method="dialog">
+      <strong>⚙️ Cloud einrichten</strong>
+      <label>Google-Client-ID (Google Cloud Console, Typ „Web“, JavaScript-Origin ${esc(location.origin)})
+        <input name="google" type="text" value="${esc(getCloudSetting('googleClientId'))}" placeholder="xxxx.apps.googleusercontent.com">
+      </label>
+      <label>pCloud-Client-ID (pCloud-Entwicklerkonsole, Redirect-URI ${esc(location.origin + location.pathname)})
+        <input name="pcloud" type="text" value="${esc(getCloudSetting('pcloudClientId'))}" placeholder="App-Key von pCloud">
+      </label>
+      <p class="info-line muted">IDs werden nur lokal in diesem Gerät gespeichert.</p>
+      <div class="actions">
+        <button type="button" class="cancel">Schließen</button>
+        <button type="submit" class="confirm">Speichern</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dlg);
+  dlg.querySelector('.cancel').onclick = () => dlg.close();
+  dlg.querySelector('form').addEventListener('submit', () => {
+    setCloudSetting('googleClientId', dlg.elements.google.value.trim());
+    setCloudSetting('pcloudClientId', dlg.elements.pcloud.value.trim());
+    showToast('✓ Cloud-Einstellungen gespeichert');
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+}
+
+async function ensureGoogleToken() {
+  const clientId = getCloudSetting('googleClientId');
+  if (!clientId) return null;
+  if (!window.google || !google.accounts || !google.accounts.oauth2) return null;
+  return new Promise((resolve) => {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: (resp) => resolve(resp && resp.access_token ? resp.access_token : null),
+      error_callback: () => resolve(null),
+    });
+    client.requestAccessToken({ prompt: '' });
+  });
+}
+
+async function uploadToGoogleDrive(csv, filename) {
+  const token = await ensureGoogleToken();
+  if (!token) return false;
+  const form = new FormData();
+  form.append(
+    'metadata',
+    new Blob([JSON.stringify({ name: filename, mimeType: 'text/csv' })], { type: 'application/json' })
+  );
+  form.append('file', new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const res = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+    { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form }
+  ).catch(() => null);
+  return !!(res && res.ok);
+}
+
+function pcloudLogin() {
+  const clientId = getCloudSetting('pcloudClientId');
+  if (!clientId) {
+    showToast('Bitte zuerst die pCloud-Client-ID eintragen');
+    openCloudSettings();
+    return;
+  }
+  const redirectUri = location.origin + location.pathname;
+  location.href =
+    'https://my.pcloud.com/oauth2/authorize?client_id=' + encodeURIComponent(clientId) +
+    '&response_type=token&redirect_uri=' + encodeURIComponent(redirectUri);
+}
+
+function storePcloudTokenFromHash() {
+  if (!location.hash.includes('access_token=')) return;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const token = params.get('access_token');
+  if (token) {
+    localStorage.setItem(CLOUD_KEY.pcloudToken, token);
+    showToast('✓ pCloud-Anmeldung gespeichert');
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+async function uploadToPcloud(csv, filename) {
+  let token = localStorage.getItem(CLOUD_KEY.pcloudToken);
+  if (!token) return false;
+  const makeBody = () => {
+    const fd = new FormData();
+    fd.append('access_token', token);
+    fd.append('filename', filename);
+    fd.append('file', new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename);
+    return fd;
+  };
+  let res = await fetch('https://api.pcloud.com/uploadfile', { method: 'POST', body: makeBody() }).catch(() => null);
+  let data = res ? await res.json().catch(() => null) : null;
+  if (!data || data.result !== 0) {
+    res = await fetch('https://eapi.pcloud.com/uploadfile', { method: 'POST', body: makeBody() }).catch(() => null);
+    data = res ? await res.json().catch(() => null) : null;
+  }
+  if (data && data.result !== 0) {
+    localStorage.removeItem(CLOUD_KEY.pcloudToken);
+    return false;
+  }
+  return !!(data && data.result === 0);
+}
+
 async function exportDatabase() {
   const products = await DB.getProducts();
   if (products.length === 0) {
@@ -659,12 +776,40 @@ async function exportDatabase() {
   const csv = buildProductsCsv(products);
   const date = new Date().toISOString().slice(0, 10);
   const filename = `einkaufsliste-produkte-${date}.csv`;
+
+  if (choice === 'settings') {
+    openCloudSettings();
+    return;
+  }
   if (choice === 'local') {
     await saveCsvLocally(csv, filename);
     return;
   }
-  showToast('☁️ Cloud-Ziel noch nicht verbunden – Datei wird lokal gespeichert');
-  await saveCsvLocally(csv, filename);
+  if (choice === 'gdrive') {
+    if (!getCloudSetting('googleClientId')) {
+      showToast('Bitte zuerst die Google-Client-ID eintragen');
+      openCloudSettings();
+      return;
+    }
+    showToast('⏳ Lade zu Google Drive hoch …');
+    const ok = await uploadToGoogleDrive(csv, filename);
+    showToast(ok ? `✓ In Google Drive gespeichert: ${filename}` : '⚠️ Google-Drive-Upload fehlgeschlagen');
+    return;
+  }
+  if (choice === 'pcloud') {
+    if (!localStorage.getItem(CLOUD_KEY.pcloudToken)) {
+      pcloudLogin();
+      return;
+    }
+    showToast('⏳ Lade zu pCloud hoch …');
+    const ok = await uploadToPcloud(csv, filename);
+    if (ok) {
+      showToast(`✓ In pCloud gespeichert: ${filename}`);
+    } else {
+      showToast('⚠️ pCloud-Anmeldung abgelaufen – bitte erneut anmelden');
+      pcloudLogin();
+    }
+  }
 }
 
 /* ---------- Beenden ---------- */
@@ -751,6 +896,7 @@ if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigato
 }
 
 state.currentListId = localStorage.getItem('currentListId');
+storePcloudTokenFromHash();
 loadCategories().then(() => {
   document.getElementById('inputCategory').innerHTML = categoryOptions('');
 });
