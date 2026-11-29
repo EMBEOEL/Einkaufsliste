@@ -115,13 +115,14 @@ const DB = {
   getProducts: () =>
     withStore('products', 'readonly', (s) => reqAsPromise(s.getAll())),
 
-  upsertProduct: (name, unitPrice, category) =>
+  upsertProduct: (name, unitPrice, category, priceType) =>
     withStore('products', 'readwrite', async (s) => {
       const nameLower = name.trim().toLowerCase();
       const existing = await reqAsPromise(s.get(nameLower));
       if (existing) {
         if (unitPrice !== null && unitPrice !== undefined) existing.unitPrice = unitPrice;
         if (category) existing.category = category;
+        if (priceType) existing.priceType = priceType;
         s.put(existing);
       } else {
         s.put({
@@ -129,6 +130,7 @@ const DB = {
           name: name.trim(),
           unitPrice: unitPrice ?? null,
           category: category || null,
+          priceType: priceType || 'piece',
         });
       }
     }),

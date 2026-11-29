@@ -11,18 +11,20 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
 const fmt = (n) =>
   new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
+const isWeightItem = (item) => item.priceType === 'weight';
+
 function itemTotal(item) {
-  const qty = item.quantity === null || item.quantity === undefined || item.quantity === ''
-    ? 1
-    : Number(item.quantity);
-  return Number(item.unitPrice || 0) * qty;
+  const price = Number(item.unitPrice || 0);
+  const emptyQty = item.quantity === null || item.quantity === undefined || item.quantity === '';
+  const qty = emptyQty ? (isWeightItem(item) ? 0 : 1) : Number(item.quantity);
+  return isWeightItem(item) ? (price * qty) / 1000 : price * qty;
 }
 
 const esc = (s) =>
@@ -189,8 +191,14 @@ function renderItems() {
   const hint = document.getElementById('emptyHint');
   hint.hidden = state.items.length > 0;
   ul.innerHTML = sortItems(state.items)
-    .map(
-      (it) => `
+    .map((it) => {
+      const weight = isWeightItem(it);
+      const qtyText = weight
+        ? it.quantity != null && it.quantity !== ''
+          ? `${it.quantity} g`
+          : '–'
+        : (it.quantity ?? '');
+      return `
       <li class="item${it.done ? ' done' : ''}" data-id="${esc(it.id)}">
         <button class="check" title="Gekauft abhaken">✓</button>
         <div class="cell name-cell">
@@ -199,12 +207,12 @@ function renderItems() {
           ${it.category ? `<span class="cat">${esc(it.category)}</span>` : ''}
         </div>
         <div class="cell">
-          <span class="col-label">Einzelpreis</span>
+          <span class="col-label">${weight ? 'Preis/kg' : 'Einzelpreis'}</span>
           <span class="price" title="Preis durch Anklicken bearbeiten">${fmt(it.unitPrice)}</span>
         </div>
         <div class="cell">
-          <span class="col-label">Menge</span>
-          <span class="qty" title="Menge durch Anklicken bearbeiten">${it.quantity ?? ''}</span>
+          <span class="col-label">${weight ? 'Gramm' : 'Menge'}</span>
+          <span class="qty" title="Durch Anklicken bearbeiten">${qtyText}</span>
         </div>
         <div class="cell">
           <span class="col-label">Gesamt</span>
@@ -212,8 +220,8 @@ function renderItems() {
         </div>
         <button class="edit" title="Artikel bearbeiten">✎</button>
         <button class="delete" title="Artikel löschen">✕</button>
-      </li>`
-    )
+      </li>`;
+    })
     .join('');
   document.getElementById('totalSum').textContent = fmt(
     state.items.reduce((sum, it) => sum + itemTotal(it), 0)
@@ -233,6 +241,16 @@ async function deleteItem(id) {
   await loadItems();
 }
 
+function applyDialogMode(dlg, mode) {
+  dlg.querySelector('[data-mode=piece]').classList.toggle('active', mode === 'piece');
+  dlg.querySelector('[data-mode=weight]').classList.toggle('active', mode === 'weight');
+  dlg.querySelector('.dlg-price-label').innerHTML =
+    mode === 'weight' ? 'Kilopreis (€/kg) <span class="req">*</span>' : 'Einzelpreis (€) <span class="req">*</span>';
+  dlg.querySelector('.dlg-qty-label').textContent = mode === 'weight' ? 'Gramm' : 'Menge';
+  dlg.querySelector('[name=qty]').placeholder =
+    mode === 'weight' ? 'z. B. 500' : 'leer = Einzelpreis';
+}
+
 function openEditDialog(id) {
   const item = state.items.find((i) => i.id === id);
   if (!item) return;
@@ -243,10 +261,14 @@ function openEditDialog(id) {
       <label>Produktname <span class="req">*</span>
         <input name="name" type="text" value="${esc(item.name)}" required>
       </label>
-      <label>Einzelpreis (€) <span class="req">*</span>
+      <div class="mode-toggle dialog-mode">
+        <button type="button" class="mode-btn" data-mode="piece">Stück</button>
+        <button type="button" class="mode-btn" data-mode="weight">Gewicht (kg)</button>
+      </div>
+      <label><span class="dlg-price-label">Einzelpreis (€) <span class="req">*</span></span>
         <input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${item.unitPrice}" required>
       </label>
-      <label>Menge
+      <label><span class="dlg-qty-label">Menge</span>
         <input name="qty" type="number" min="0" step="any" inputmode="decimal" value="${item.quantity ?? ''}" placeholder="leer = Einzelpreis">
       </label>
       <label>Kategorie
@@ -258,6 +280,14 @@ function openEditDialog(id) {
       </div>
     </form>`;
   document.body.appendChild(dlg);
+  let dlgMode = isWeightItem(item) ? 'weight' : 'piece';
+  applyDialogMode(dlg, dlgMode);
+  dlg.querySelectorAll('.mode-btn').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      dlgMode = btn.dataset.mode;
+      applyDialogMode(dlg, dlgMode);
+    })
+  );
   const catSelect = dlg.querySelector('select');
   catSelect.innerHTML = categoryOptions(item.category);
   catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
@@ -269,12 +299,14 @@ function openEditDialog(id) {
     const qty = dlg.elements.qty.value.trim();
     if (!name || price === '' || Number(price) < 0) return;
     if (qty !== '' && Number(qty) < 0) return;
+    if (dlgMode === 'weight' && (qty === '' || Number(qty) <= 0)) return;
     item.name = name;
     item.unitPrice = Number(price);
     item.quantity = qty === '' ? null : Number(qty);
+    item.priceType = dlgMode;
     item.category = catSelect.value || null;
     await DB.putItem(item);
-    await DB.upsertProduct(name, item.unitPrice, item.category);
+    await DB.upsertProduct(name, item.unitPrice, item.category, dlgMode);
     dlg.close();
     renderItems();
   });
@@ -325,6 +357,7 @@ function saveDraft() {
     price: document.getElementById('inputPrice').value,
     qty: document.getElementById('inputQty').value,
     category: document.getElementById('inputCategory').value,
+    priceType: formPriceType,
   };
   if (draft.name.trim() || draft.price || draft.qty || draft.category) {
     localStorage.setItem(draftKey(state.currentListId), JSON.stringify(draft));
@@ -339,6 +372,7 @@ function restoreDraft() {
   if (!raw) return;
   try {
     const draft = JSON.parse(raw);
+    setFormMode(draft.priceType || 'piece');
     document.getElementById('inputName').value = draft.name || '';
     document.getElementById('inputPrice').value = draft.price || '';
     document.getElementById('inputQty').value = draft.qty || '';
@@ -373,9 +407,9 @@ async function showSuggestions() {
   if (matches.length === 0) { box.hidden = true; box.innerHTML = ''; return; }
   box.innerHTML = matches
     .map(
-      (p) => `<li data-name="${esc(p.name)}" data-price="${p.unitPrice ?? ''}" data-category="${esc(p.category || '')}">
+      (p) => `<li data-name="${esc(p.name)}" data-price="${p.unitPrice ?? ''}" data-category="${esc(p.category || '')}" data-price-type="${esc(p.priceType || 'piece')}">
         <span>${esc(p.name)}${p.category ? ` <small class="sug-cat">${esc(p.category)}</small>` : ''}</span>
-        <span class="price">${p.unitPrice != null ? fmt(p.unitPrice) : '–'}</span>
+        <span class="price">${p.unitPrice != null ? fmt(p.unitPrice) + (p.priceType === 'weight' ? '/kg' : '') : '–'}</span>
       </li>`
     )
     .join('');
@@ -390,6 +424,21 @@ function hideSuggestions() {
 
 /* ---------- Artikel anlegen ---------- */
 
+let formPriceType = 'piece';
+
+function setFormMode(mode) {
+  formPriceType = mode === 'weight' ? 'weight' : 'piece';
+  document.getElementById('modePiece').classList.toggle('active', formPriceType === 'piece');
+  document.getElementById('modeWeight').classList.toggle('active', formPriceType === 'weight');
+  document.getElementById('priceLabel').innerHTML =
+    formPriceType === 'weight' ? 'Kilopreis (€/kg) <span class="req">*</span>' : 'Einzelpreis (€) <span class="req">*</span>';
+  document.getElementById('qtyLabel').textContent = formPriceType === 'weight' ? 'Gramm' : 'Menge';
+  document.getElementById('inputQty').placeholder = formPriceType === 'weight' ? 'z. B. 500' : '1';
+}
+
+document.getElementById('modePiece').addEventListener('click', () => { setFormMode('piece'); saveDraft(); });
+document.getElementById('modeWeight').addEventListener('click', () => { setFormMode('weight'); saveDraft(); });
+
 async function submitItem(e) {
   e.preventDefault();
   const nameInput = document.getElementById('inputName');
@@ -398,29 +447,36 @@ async function submitItem(e) {
   const catSelect = document.getElementById('inputCategory');
   const name = nameInput.value.trim();
   const price = priceInput.value.trim();
+  const qty = qtyInput.value.trim();
   if (!name || price === '' || Number(price) < 0) return;
+  if (formPriceType === 'weight' && (qty === '' || Number(qty) <= 0)) {
+    showToast('Bitte Grammzahl angeben');
+    return;
+  }
   const category = catSelect.value === ADD_CATEGORY ? null : catSelect.value || null;
 
   const existing = state.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
   if (existing) {
     existing.unitPrice = Number(price);
-    if (qtyInput.value !== '') existing.quantity = Number(qtyInput.value);
+    existing.priceType = formPriceType;
+    if (qty !== '') existing.quantity = Number(qty);
     if (category) existing.category = category;
     await DB.putItem(existing);
-    await DB.upsertProduct(name, existing.unitPrice, existing.category);
+    await DB.upsertProduct(name, existing.unitPrice, existing.category, existing.priceType);
   } else {
     const item = {
       id: uid(),
       listId: state.currentListId,
       name,
       unitPrice: Number(price),
-      quantity: qtyInput.value === '' ? null : Number(qtyInput.value),
+      quantity: qty === '' ? null : Number(qty),
+      priceType: formPriceType,
       category,
       done: false,
       createdAt: Date.now(),
     };
     await DB.addItem(item);
-    await DB.upsertProduct(name, item.unitPrice, item.category);
+    await DB.upsertProduct(name, item.unitPrice, item.category, item.priceType);
   }
   nameInput.value = '';
   priceInput.value = '';
@@ -465,6 +521,7 @@ document.getElementById('suggestions').addEventListener('mousedown', (e) => {
   if (!li) return;
   e.preventDefault();
   document.getElementById('inputName').value = li.dataset.name;
+  setFormMode(li.dataset.priceType || 'piece');
   if (li.dataset.price !== '') {
     document.getElementById('inputPrice').value = Number(li.dataset.price).toFixed(2);
   }
@@ -472,6 +529,7 @@ document.getElementById('suggestions').addEventListener('mousedown', (e) => {
   const catSelect = document.getElementById('inputCategory');
   catSelect.value = li.dataset.category || '';
   hideSuggestions();
+  saveDraft();
 });
 
 document.getElementById('itemList').addEventListener('click', (e) => {
@@ -637,11 +695,12 @@ function buildProductsCsv(products) {
         p.name,
         p.unitPrice != null ? p.unitPrice.toFixed(2).replace('.', ',') : '',
         p.category || '',
+        p.priceType === 'weight' ? 'kg' : 'Stück',
       ]
         .map(csvCell)
         .join(';')
     );
-  return ['\ufeffName;Preis;Kategorie', ...rows].join('\r\n');
+  return ['\ufeffName;Preis;Kategorie;Einheit', ...rows].join('\r\n');
 }
 
 function cleanupOldCloudData() {

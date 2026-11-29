@@ -16,16 +16,19 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Artikel bearbeiten**: ✎-Button am Artikel öffnet ein Dialogfeld für Produktname,
   Einzelpreis und Menge (nachträgliche Korrektur falscher Eingaben)
 - **Pflichtfelder**: Produktname und Einzelpreis müssen angegeben werden
-- **Berechnung**: ohne Menge gilt der Einzelpreis als Gesamtpreis, sonst Menge × Einzelpreis
+- **Berechnung**: ohne Menge gilt der Einzelpreis als Gesamtpreis, sonst Menge × Einzelpreis;
+  über die Auswahl **Stück / Gewicht (kg)** werden Gewichtsartikel über **Gramm × Kilopreis ÷ 1000**
+  berechnet (kein Stück-Einzelpreis nötig)
 - **Gesamtkosten**: Summe aller Gesamtpreise der Liste (unten angezeigt)
 - **Kategorien**: Kategorie pro Artikel wählbar (Milchprodukte, Brot, Cerealien, Kühlregal,
   Fleischtheke, SB-Fleisch, Fisch, Hygiene, Getränke, Tee und Kaffee, Tierbedarf) – jederzeit
   um eigene Kategorien erweiterbar, Auswahlliste alphabetisch sortiert
 - **Sortierung**: umschaltbar zwischen Kategorie (A–Z), Alphabet (A–Z) und Eingabe-Reihenfolge;
   durchgestrichene (gekaufter) Artikel sinken in jeder Sortierung ans Listenende
-- **Export (📤)**: Produktdatenbank (Name, Preis, Kategorie) als CSV exportieren – lokal mit
-  Ordner-/Dateiauswahl oder als Download. Für ein Cloud-Backup die CSV direkt nach dem
-  Export manuell in die Drive- bzw. pCloud-App hochladen (kein App-Login nötig)
+- **Export (📤)**: Produktdatenbank (Name, Preis, Kategorie) als CSV exportieren – auf dem
+  Handy öffnet sich das Teilen-Menü, über das die Datei direkt an Google Drive, pCloud oder
+  eine andere App geht (keine Einrichtung nötig); sonst lokale Speicherung mit
+  Ordner-/Dateiauswahl bzw. Download
 - **Produkt-Datenbank**: gekaufte Produkte werden lokal gespeichert; ab den **ersten 3
   Buchstaben** erscheinen Vorschläge mit gespeichertem Preis – ein Klick übernimmt Name und
   Einzelpreis, das Mengenfeld bleibt leer

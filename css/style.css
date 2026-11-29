@@ -231,6 +231,32 @@ main {
 
 .category-field { grid-column: 1 / -1; }
 
+.mode-toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+}
+
+.mode-btn {
+  flex: 1;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: .95rem;
+  cursor: pointer;
+}
+
+.mode-btn.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  font-weight: 600;
+}
+
+dialog .mode-toggle { margin: 4px 0; }
+
 .suggestions {
   position: absolute;
   top: 100%;

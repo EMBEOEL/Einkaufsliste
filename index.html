@@ -35,6 +35,10 @@
 
   <main>
     <form id="itemForm" autocomplete="off">
+      <div class="mode-toggle" role="group" aria-label="Preisart">
+        <button type="button" id="modePiece" class="mode-btn active">Stück</button>
+        <button type="button" id="modeWeight" class="mode-btn">Gewicht (kg)</button>
+      </div>
       <div class="field name-field">
         <label for="inputName">Produktname <span class="req">*</span></label>
         <input id="inputName" type="text" placeholder="z. B. Milch" required>
@@ -45,11 +49,11 @@
         <select id="inputCategory"></select>
       </div>
       <div class="field price-field">
-        <label for="inputPrice">Einzelpreis (€) <span class="req">*</span></label>
+        <label for="inputPrice" id="priceLabel">Einzelpreis (€) <span class="req">*</span></label>
         <input id="inputPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required>
       </div>
       <div class="field qty-field">
-        <label for="inputQty">Menge</label>
+        <label for="inputQty" id="qtyLabel">Menge</label>
         <input id="inputQty" type="number" min="0" step="any" inputmode="decimal" placeholder="1">
       </div>
       <button type="submit" class="add-btn">Hinzufügen</button>
