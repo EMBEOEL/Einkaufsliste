@@ -5,13 +5,14 @@ const state = {
   currentListId: null,
   items: [],
   categories: [],
+  productImages: {},
 };
 
 const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -132,6 +133,14 @@ async function deleteList() {
   await loadItems();
 }
 
+async function loadProductImages() {
+  const products = await DB.getProducts();
+  state.productImages = {};
+  for (const p of products) {
+    if (p.image) state.productImages[p.nameLower] = p.image;
+  }
+}
+
 /* ---------- Kategorien ---------- */
 
 async function loadCategories() {
@@ -203,7 +212,12 @@ function renderItems() {
         <button class="check" title="Gekauft abhaken">✓</button>
         <div class="cell name-cell">
           <span class="col-label">Produkt</span>
-          <span class="name" title="Zum Abhählen/Abwählen anklicken">${esc(it.name)}</span>
+          <div class="name-row">
+            ${state.productImages[it.name.toLowerCase()]
+              ? `<img class="thumb" src="${state.productImages[it.name.toLowerCase()]}" alt="">`
+              : ''}
+            <span class="name" title="Zum Abhählen/Abwählen anklicken">${esc(it.name)}</span>
+          </div>
           ${it.category ? `<span class="cat">${esc(it.category)}</span>` : ''}
         </div>
         <div class="cell">
@@ -223,9 +237,15 @@ function renderItems() {
       </li>`;
     })
     .join('');
-  document.getElementById('totalSum').textContent = fmt(
-    state.items.reduce((sum, it) => sum + itemTotal(it), 0)
-  );
+  let sumDone = 0;
+  let sumLeft = 0;
+  for (const it of state.items) {
+    if (it.done) sumDone += itemTotal(it);
+    else sumLeft += itemTotal(it);
+  }
+  document.getElementById('totalSum').textContent = fmt(sumDone + sumLeft);
+  document.getElementById('totalDone').textContent = fmt(sumDone);
+  document.getElementById('totalLeft').textContent = fmt(sumLeft);
 }
 
 async function toggleDone(id) {
@@ -239,6 +259,28 @@ async function toggleDone(id) {
 async function deleteItem(id) {
   await DB.deleteItem(id);
   await loadItems();
+}
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 320;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.7));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 function applyDialogMode(dlg, mode) {
@@ -271,6 +313,13 @@ function openEditDialog(id) {
       <label><span class="dlg-qty-label">Menge</span>
         <input name="qty" type="number" min="0" step="any" inputmode="decimal" value="${item.quantity ?? ''}" placeholder="leer = Einzelpreis">
       </label>
+      <label>Bild
+        <span class="image-controls">
+          <img class="dlg-thumb" hidden alt="">
+          <input name="image" type="file" accept="image/*" capture="environment">
+          <button type="button" class="remove-image" hidden>Bild entfernen</button>
+        </span>
+      </label>
       <label>Kategorie
         <select name="category"></select>
       </label>
@@ -291,6 +340,35 @@ function openEditDialog(id) {
   const catSelect = dlg.querySelector('select');
   catSelect.innerHTML = categoryOptions(item.category);
   catSelect.addEventListener('change', () => handleCategoryChange(catSelect));
+
+  const imageInput = dlg.elements.image;
+  const dlgThumb = dlg.querySelector('.dlg-thumb');
+  const removeImageBtn = dlg.querySelector('.remove-image');
+  let pendingImage = state.productImages[item.name.toLowerCase()] || null;
+  if (pendingImage) {
+    dlgThumb.src = pendingImage;
+    dlgThumb.hidden = false;
+    removeImageBtn.hidden = false;
+  }
+  imageInput.addEventListener('change', async () => {
+    const file = imageInput.files && imageInput.files[0];
+    if (!file) return;
+    try {
+      pendingImage = await compressImage(file);
+      dlgThumb.src = pendingImage;
+      dlgThumb.hidden = false;
+      removeImageBtn.hidden = false;
+    } catch (err) {
+      showToast('⚠️ Bild konnte nicht geladen werden');
+    }
+  });
+  removeImageBtn.addEventListener('click', () => {
+    pendingImage = null;
+    dlgThumb.hidden = true;
+    removeImageBtn.hidden = true;
+    imageInput.value = '';
+  });
+
   dlg.querySelector('.cancel').onclick = () => dlg.close();
   dlg.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -307,6 +385,12 @@ function openEditDialog(id) {
     item.category = catSelect.value || null;
     await DB.putItem(item);
     await DB.upsertProduct(name, item.unitPrice, item.category, dlgMode);
+    await DB.setProductImage(name, pendingImage);
+    if (pendingImage) {
+      state.productImages[name.toLowerCase()] = pendingImage;
+    } else {
+      delete state.productImages[name.toLowerCase()];
+    }
     dlg.close();
     renderItems();
   });
@@ -778,6 +862,9 @@ async function detectInstalledApp() {
   if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
     appAlreadyInstalled = true;
   }
+  if (localStorage.getItem('appInstalled') === '1') {
+    appAlreadyInstalled = true;
+  }
   if (appAlreadyInstalled) {
     installBanner.hidden = true;
     iosHint.hidden = true;
@@ -786,9 +873,10 @@ async function detectInstalledApp() {
 
 detectInstalledApp();
 
-window.addEventListener('beforeinstallprompt', (e) => {
+window.addEventListener('beforeinstallprompt', async (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
+  await detectInstalledApp();
   if (!appAlreadyInstalled && localStorage.getItem('installDismissed') !== '1') {
     installBanner.hidden = false;
   }
@@ -811,6 +899,7 @@ installBtn.addEventListener('click', async () => {
 window.addEventListener('appinstalled', () => {
   installBanner.hidden = true;
   appAlreadyInstalled = true;
+  localStorage.setItem('appInstalled', '1');
 });
 
 if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone) {
@@ -823,4 +912,4 @@ cleanupOldCloudData();
 loadCategories().then(() => {
   document.getElementById('inputCategory').innerHTML = categoryOptions('');
 });
-loadLists().then(loadItems).then(restoreDraft);
+loadProductImages().then(() => loadLists()).then(loadItems).then(restoreDraft);

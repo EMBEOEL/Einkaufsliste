@@ -115,6 +115,21 @@ const DB = {
   getProducts: () =>
     withStore('products', 'readonly', (s) => reqAsPromise(s.getAll())),
 
+  setProductImage: (name, image) =>
+    withStore('products', 'readwrite', async (s) => {
+      const nameLower = name.trim().toLowerCase();
+      const existing = await reqAsPromise(s.get(nameLower));
+      if (existing) {
+        if (image) existing.image = image;
+        else delete existing.image;
+        s.put(existing);
+      } else {
+        const record = { nameLower, name: name.trim(), unitPrice: null, category: null, priceType: 'piece' };
+        if (image) record.image = image;
+        s.put(record);
+      }
+    }),
+
   upsertProduct: (name, unitPrice, category, priceType) =>
     withStore('products', 'readwrite', async (s) => {
       const nameLower = name.trim().toLowerCase();

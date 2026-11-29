@@ -19,7 +19,9 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Berechnung**: ohne Menge gilt der Einzelpreis als Gesamtpreis, sonst Menge × Einzelpreis;
   über die Auswahl **Stück / Gewicht (kg)** werden Gewichtsartikel über **Gramm × Kilopreis ÷ 1000**
   berechnet (kein Stück-Einzelpreis nötig)
-- **Gesamtkosten**: Summe aller Gesamtpreise der Liste (unten angezeigt)
+- **Gesamtkosten**: unten aufgeteilt in Gesamt, ✓ Gekauft (abgehakte Artikel) und Verbleibend
+- **Produktbilder**: im Bearbeiten-Dialog (✎) Foto per Kamera oder Galerie hinzufügen
+  (wird klein komprimiert lokal gespeichert) und als Vorschaubild in der Liste angezeigt
 - **Kategorien**: Kategorie pro Artikel wählbar (Milchprodukte, Brot, Cerealien, Kühlregal,
   Fleischtheke, SB-Fleisch, Fisch, Hygiene, Getränke, Tee und Kaffee, Tierbedarf) – jederzeit
   um eigene Kategorien erweiterbar, Auswahlliste alphabetisch sortiert

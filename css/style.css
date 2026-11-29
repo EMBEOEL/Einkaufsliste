@@ -422,15 +422,77 @@ dialog label input { color: var(--text); }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-top: 16px;
   background: var(--green);
   color: #fff;
   border-radius: 12px;
   padding: 14px 18px;
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
-.totals strong { font-size: 1.4rem; }
+.totals-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.totals-col:nth-child(2) { text-align: center; }
+.totals-col:nth-child(3) { text-align: right; }
+
+.totals-col span {
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  opacity: .85;
+}
+
+.totals-col strong { font-size: 1.1rem; }
+.totals-col:first-child strong { font-size: 1.3rem; }
+
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name-row .name { min-width: 0; }
+
+.thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+}
+
+.image-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.image-controls input[type=file] { font-size: .85rem; }
+
+.dlg-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.remove-image {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--danger);
+  padding: 6px 10px;
+  font-size: .8rem;
+  cursor: pointer;
+}
 
 .footer {
   margin-top: 12px;

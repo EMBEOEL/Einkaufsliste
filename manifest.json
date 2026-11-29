@@ -3,7 +3,7 @@
   "short_name": "Einkaufsliste",
   "description": "Einkaufslisten mit Preisen für verschiedene Läden, offline nutzbar",
   "lang": "de",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "id": "https://embeoel.github.io/Einkaufsliste/",
   "related_applications": [
     {
