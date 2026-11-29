@@ -976,7 +976,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.12.1';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1281,7 +1281,7 @@ function openEditDialog(id) {
       <label>Bild
         <span class="image-controls">
           <img class="dlg-thumb" hidden alt="">
-          <input name="image" type="file" accept="image/*" capture="environment">
+          <input name="image" type="file" accept="image/*">
           <button type="button" class="remove-image" hidden>Bild entfernen</button>
         </span>
       </label>
@@ -1775,7 +1775,7 @@ async function saveCsvLocally(csv, filename) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast(`✓ Heruntergeladen: ${filename} (in Downloads)`);
+  showToast(`✓ Gespeichert in Downloads: ${filename}`);
 }
 
 function cleanupOldCloudData() {
@@ -1811,7 +1811,10 @@ async function exportDatabase() {
           showToast('Export abgebrochen');
           return;
         }
+        showToast('ℹ️ Teilen hier nicht möglich – Datei wird lokal gespeichert');
       }
+    } else {
+      showToast('ℹ️ Teilen wird von diesem Browser nicht unterstützt – Datei wird lokal gespeichert');
     }
     await saveCsvLocally(csv, filename);
   } catch (err) {
@@ -1877,7 +1880,7 @@ function openProductDialog(product) {
       <label>Bild
         <span class="image-controls">
           <img class="dlg-thumb" hidden alt="">
-          <input name="image" type="file" accept="image/*" capture="environment">
+          <input name="image" type="file" accept="image/*">
           <button type="button" class="remove-image" hidden>Bild entfernen</button>
         </span>
       </label>
