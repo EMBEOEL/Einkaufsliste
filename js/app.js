@@ -11,7 +11,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -57,6 +57,7 @@ async function switchList(id) {
   localStorage.setItem('currentListId', id);
   renderListPicker();
   await loadItems();
+  restoreDraft();
 }
 
 function promptDialog(titleText, value) {
@@ -82,7 +83,7 @@ function promptDialog(titleText, value) {
   });
 }
 
-async function confirmDialog(titleText) {
+async function confirmDialog(titleText, confirmLabel = 'Löschen') {
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
     dlg.innerHTML = `
@@ -90,7 +91,7 @@ async function confirmDialog(titleText) {
         <strong>${esc(titleText)}</strong>
         <div class="actions">
           <button type="button" class="cancel" value="no">Abbrechen</button>
-          <button type="submit" class="confirm" value="yes">Löschen</button>
+          <button type="submit" class="confirm" value="yes">${esc(confirmLabel)}</button>
         </div>
       </form>`;
     document.body.appendChild(dlg);
@@ -313,6 +314,52 @@ function startInlineEdit(span, item, field, { min, step }) {
   });
 }
 
+/* ---------- Eingabe-Entwurf (automatisches Speichern) ---------- */
+
+const draftKey = (listId) => 'draft:' + listId;
+
+function saveDraft() {
+  if (!state.currentListId) return;
+  const draft = {
+    name: document.getElementById('inputName').value,
+    price: document.getElementById('inputPrice').value,
+    qty: document.getElementById('inputQty').value,
+    category: document.getElementById('inputCategory').value,
+  };
+  if (draft.name.trim() || draft.price || draft.qty || draft.category) {
+    localStorage.setItem(draftKey(state.currentListId), JSON.stringify(draft));
+  } else {
+    localStorage.removeItem(draftKey(state.currentListId));
+  }
+}
+
+function restoreDraft() {
+  if (!state.currentListId) return;
+  const raw = localStorage.getItem(draftKey(state.currentListId));
+  if (!raw) return;
+  try {
+    const draft = JSON.parse(raw);
+    document.getElementById('inputName').value = draft.name || '';
+    document.getElementById('inputPrice').value = draft.price || '';
+    document.getElementById('inputQty').value = draft.qty || '';
+    if (draft.category && draft.category !== ADD_CATEGORY) {
+      document.getElementById('inputCategory').value = draft.category;
+    }
+  } catch (err) {
+    localStorage.removeItem(draftKey(state.currentListId));
+  }
+}
+
+function clearDraft() {
+  if (state.currentListId) localStorage.removeItem(draftKey(state.currentListId));
+}
+
+['input', 'change'].forEach((evt) => {
+  ['inputName', 'inputPrice', 'inputQty', 'inputCategory'].forEach((id) => {
+    document.getElementById(id).addEventListener(evt, saveDraft);
+  });
+});
+
 /* ---------- Vorschläge ---------- */
 
 async function showSuggestions() {
@@ -378,6 +425,7 @@ async function submitItem(e) {
   nameInput.value = '';
   priceInput.value = '';
   qtyInput.value = '';
+  clearDraft();
   hideSuggestions();
   nameInput.focus();
   await loadItems();
@@ -815,7 +863,7 @@ async function exportDatabase() {
 /* ---------- Beenden ---------- */
 
 document.getElementById('btnExit').addEventListener('click', async () => {
-  if (!await confirmDialog('App beenden? Nicht gespeicherte Eingaben gehen verloren.')) return;
+  if (!await confirmDialog('App beenden? Deine Eingaben sind gespeichert.', 'Beenden')) return;
   window.close();
   setTimeout(() => {
     const overlay = document.createElement('div');
@@ -900,4 +948,4 @@ storePcloudTokenFromHash();
 loadCategories().then(() => {
   document.getElementById('inputCategory').innerHTML = categoryOptions('');
 });
-loadLists().then(loadItems);
+loadLists().then(loadItems).then(restoreDraft);

@@ -9,7 +9,9 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Spalten**: Produktname · Einzelpreis · Menge · Gesamtpreis
 - **Abhaken**: Artikel (Häkchen oder Produktname) anklicken → wird durchgestrichen
 - **Update-Button (🔄)**: sucht die neueste Version, installiert sie automatisch und lädt neu
-- **Beenden-Button (⏻)**: beendet die App nach Rückfrage
+- **Beenden-Button (⏻)**: beendet die App nach Rückfrage (Bestätigungsbutton „Beenden“);
+  die aktuelle Eingabe wird automatisch als Entwurf gespeichert und beim nächsten Start
+  der Liste wiederhergestellt
 - **Preise editieren**: Einzelpreis oder Menge in der Liste anklicken und direkt ändern
 - **Artikel bearbeiten**: ✎-Button am Artikel öffnet ein Dialogfeld für Produktname,
   Einzelpreis und Menge (nachträgliche Korrektur falscher Eingaben)
