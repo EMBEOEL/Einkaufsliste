@@ -619,6 +619,20 @@ dialog label input { color: var(--text); }
   border-bottom: 1px solid var(--border);
 }
 
+.cat-actions { display: flex; gap: 6px; }
+
+.cat-name { cursor: pointer; }
+
+.cat-edit {
+  border: none;
+  background: #e2f0e3;
+  color: var(--green-dark);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
 .cat-del {
   border: none;
   background: #fdecea;
@@ -1026,6 +1040,14 @@ const DB = {
 
   deleteCategory: (nameLower) =>
     withStore('categories', 'readwrite', (s) => { s.delete(nameLower); }),
+
+  updateCategory: (oldNameLower, newName) =>
+    withStore('categories', 'readwrite', async (s) => {
+      const existing = await reqAsPromise(s.get(oldNameLower));
+      if (!existing) return;
+      s.delete(oldNameLower);
+      s.put({ nameLower: newName.trim().toLowerCase(), name: newName.trim() });
+    }),
 };
 
 window.DB = DB;
@@ -1054,7 +1076,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.14.1';
+const APP_VERSION = '1.14.2';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -2215,20 +2237,58 @@ async function openCategoriesDialog() {
     list.innerHTML = cats
       .map((c) => `
         <li data-cat="${esc(c.nameLower)}">
-          <span>${esc(c.name)}</span>
-          <button type="button" class="cat-del" title="Kategorie löschen">✕</button>
+          <span class="cat-name" title="Umbenennen">${esc(c.name)}</span>
+          <span class="cat-actions">
+            <button type="button" class="cat-edit" title="Kategorie umbenennen">✎</button>
+            <button type="button" class="cat-del" title="Kategorie löschen">✕</button>
+          </span>
         </li>`)
       .join('');
   };
-  list.addEventListener('click', async (e) => {
-    const btn = e.target.closest('.cat-del');
-    if (!btn) return;
-    const li = btn.closest('li');
-    const catName = li.querySelector('span').textContent;
-    if (!await confirmDialog(`Kategorie „${catName}“ löschen? Artikel behalten ihre Angabe.`)) return;
-    await DB.deleteCategory(li.dataset.cat);
+  const renameCat = async (li) => {
+    const oldLower = li.dataset.cat;
+    const oldName = li.querySelector('.cat-name').textContent;
+    const name = await promptDialog('Kategorie umbenennen:', oldName);
+    if (!name || name === oldName) return;
+    if (state.categories.some((c) => c.toLowerCase() === name.toLowerCase() && c.toLowerCase() !== oldLower)) {
+      showToast('⚠️ Kategorie existiert bereits', true);
+      return;
+    }
+    await DB.updateCategory(oldLower, name);
+    const products = await DB.getProducts();
+    for (const p of products) {
+      if ((p.category || '').toLowerCase() === oldLower) {
+        await DB.upsertProduct(p.name, null, name);
+      }
+    }
+    for (const l of state.lists) {
+      const items = await DB.getItems(l.id);
+      for (const it of items) {
+        if ((it.category || '').toLowerCase() === oldLower) {
+          it.category = name;
+          await DB.putItem(it);
+        }
+      }
+    }
     await refreshFormSelect();
     render();
+    renderItems();
+    if (document.getElementById('productAdmin').hidden === false) renderAdmin();
+    showToast(`✓ Kategorie umbenannt in „${name}“`);
+  };
+  list.addEventListener('click', async (e) => {
+    const del = e.target.closest('.cat-del');
+    const li = e.target.closest('li[data-cat]');
+    if (!li) return;
+    if (del) {
+      const catName = li.querySelector('.cat-name').textContent;
+      if (!await confirmDialog(`Kategorie „${catName}“ löschen? Artikel behalten ihre Angabe.`)) return;
+      await DB.deleteCategory(li.dataset.cat);
+      await refreshFormSelect();
+      render();
+      return;
+    }
+    if (e.target.closest('.cat-edit') || e.target.closest('.cat-name')) await renameCat(li);
   });
   dlg.querySelector('.cat-add').addEventListener('click', async () => {
     const name = await promptDialog('Name der neuen Kategorie:');
