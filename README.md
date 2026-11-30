@@ -25,6 +25,13 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Artikelverwaltung (🗂)**: eigene Ansicht mit allen gespeicherten Produkten – bearbeiten
   (Name, Stück/Gewicht, Preis, Kategorie, Bild), löschen, suchen
 - **Standardliste**: wird automatisch angelegt, wenn sie fehlt
+- **Import (📥 in der Artikelverwaltung)**: Produktdatenbank aus CSV-Datei
+  (gleiche Spalten wie der Export) zurücklesen und zusammenführen
+- **Kategorienverwaltung (🏷)**: Kategorien anlegen und löschen
+- **Liste aufräumen**: unter der Summen alle erledigten Artikel entfernen
+  oder die gesamte Liste leeren
+- **Einzelpreis und Menge sind optional** – nur der Produktname ist Pflicht;
+  leeres Menge-Feld zählt den Einzelpreis, leere Preise zählen 0 €
 - **Kategorien**: Kategorie pro Artikel wählbar (Milchprodukte, Brot, Cerealien, Kühlregal,
   Fleischtheke, SB-Fleisch, Fisch, Hygiene, Getränke, Tee und Kaffee, Tierbedarf) – jederzeit
   um eigene Kategorien erweiterbar, Auswahlliste alphabetisch sortiert

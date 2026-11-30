@@ -436,8 +436,13 @@ dialog .mode-toggle { margin: 4px 0; }
 
 .item .name {
   cursor: pointer;
-  word-break: break-word;
-  min-height: 1.2em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+  min-height: 1.25em;
 }
 
 .item .name small {
@@ -582,6 +587,49 @@ dialog label input { color: var(--text); }
 }
 
 .pick-btn:hover { background: var(--green-dark); }
+
+.list-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+.list-action-btn {
+  flex: 1;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.list-action-btn.danger { color: var(--danger); border-color: #f2c8c4; }
+
+.admin-tools { display: flex; gap: 8px; }
+
+.cat-manage-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.cat-manage-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cat-del {
+  border: none;
+  background: #fdecea;
+  color: var(--danger);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
 
 .dlg-thumb {
   width: 48px;
@@ -736,8 +784,8 @@ dialog .cancel { background: var(--border); }
         <select id="inputCategory"></select>
       </div>
       <div class="field price-field">
-        <label for="inputPrice" id="priceLabel">Einzelpreis (€) <span class="req">*</span></label>
-        <input id="inputPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required>
+        <label for="inputPrice" id="priceLabel">Einzelpreis (€)</label>
+        <input id="inputPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
       </div>
       <div class="field qty-field">
         <label for="inputQty" id="qtyLabel">Menge</label>
@@ -774,10 +822,20 @@ dialog .cancel { background: var(--border); }
       </div>
     </div>
 
+    <div class="list-actions" hidden>
+      <button type="button" id="btnClearDone" class="list-action-btn">🗑 Erledigte entfernen</button>
+      <button type="button" id="btnClearList" class="list-action-btn danger">🗑 Liste leeren</button>
+    </div>
+
     <section id="productAdmin" hidden>
       <div class="admin-bar">
         <button id="btnAdminBack" class="tool-btn">← Zurück</button>
         <strong>Artikel verwalten</strong>
+      </div>
+      <div class="admin-tools">
+        <button type="button" id="btnImport" class="tool-btn">📥 Import</button>
+        <button type="button" id="btnCategories" class="tool-btn">🏷 Kategorien</button>
+        <input id="importFile" type="file" accept=".csv,text/csv" hidden>
       </div>
       <input id="adminSearch" type="search" placeholder="Artikel suchen …">
       <p id="adminEmpty" class="empty-hint" hidden>Noch keine Produkte gespeichert.</p>
@@ -902,6 +960,20 @@ const DB = {
 
   deleteItem: (id) => withStore('items', 'readwrite', (s) => { s.delete(id); }),
 
+  deleteItemsOfList: (listId, onlyDone) =>
+    withStore('items', 'readwrite', (s) =>
+      new Promise((resolve, reject) => {
+        const req = s.index('listId').openCursor(IDBKeyRange.only(listId));
+        req.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (!cursor) return resolve();
+          if (!onlyDone || cursor.value.done) cursor.delete();
+          cursor.continue();
+        };
+        req.onerror = () => reject(req.error);
+      })
+    ),
+
   suggestProducts: (prefix) =>
     withStore('products', 'readonly', (s) =>
       reqAsPromise(s.index('nameLower').getAll(IDBKeyRange.bound(prefix, prefix + '\uffff')))
@@ -955,6 +1027,9 @@ const DB = {
     withStore('categories', 'readwrite', (s) => {
       s.put({ nameLower: name.trim().toLowerCase(), name: name.trim() });
     }),
+
+  deleteCategory: (nameLower) =>
+    withStore('categories', 'readwrite', (s) => { s.delete(nameLower); }),
 };
 
 window.DB = DB;
@@ -983,7 +1058,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.13.1';
+const APP_VERSION = '1.14.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1193,7 +1268,7 @@ function renderItems() {
         </div>
         <div class="cell">
           <span class="col-label">${weight ? 'Preis/kg' : 'Einzelpreis'}</span>
-          <span class="price" title="Preis durch Anklicken bearbeiten">${fmt(it.unitPrice)}</span>
+          <span class="price" title="Preis durch Anklicken bearbeiten">${it.unitPrice != null ? fmt(it.unitPrice) : '–'}</span>
         </div>
         <div class="cell">
           <span class="col-label">${weight ? 'Gramm' : 'Menge'}</span>
@@ -1217,6 +1292,7 @@ function renderItems() {
   document.getElementById('totalSum').textContent = fmt(sumDone + sumLeft);
   document.getElementById('totalDone').textContent = fmt(sumDone);
   document.getElementById('totalLeft').textContent = fmt(sumLeft);
+  document.querySelector('.list-actions').hidden = state.items.length === 0;
 }
 
 async function toggleDone(id) {
@@ -1258,7 +1334,7 @@ function applyDialogMode(dlg, mode) {
   dlg.querySelector('[data-mode=piece]').classList.toggle('active', mode === 'piece');
   dlg.querySelector('[data-mode=weight]').classList.toggle('active', mode === 'weight');
   dlg.querySelector('.dlg-price-label').innerHTML =
-    mode === 'weight' ? 'Kilopreis (€/kg) <span class="req">*</span>' : 'Einzelpreis (€) <span class="req">*</span>';
+    mode === 'weight' ? 'Kilopreis (€/kg)' : 'Einzelpreis (€)';
   const qtyLabel = dlg.querySelector('.dlg-qty-label');
   const qtyInput = dlg.querySelector('[name=qty]');
   if (qtyLabel) qtyLabel.textContent = mode === 'weight' ? 'Gramm' : 'Menge';
@@ -1279,8 +1355,8 @@ function openEditDialog(id) {
         <button type="button" class="mode-btn" data-mode="piece">Stück</button>
         <button type="button" class="mode-btn" data-mode="weight">Gewicht (kg)</button>
       </div>
-      <label><span class="dlg-price-label">Einzelpreis (€) <span class="req">*</span></span>
-        <input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${item.unitPrice}" required>
+      <label><span class="dlg-price-label">Einzelpreis (€)</span>
+        <input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${item.unitPrice ?? ''}">
       </label>
       <label><span class="dlg-qty-label">Menge</span>
         <input name="qty" type="number" min="0" step="any" inputmode="decimal" value="${item.quantity ?? ''}" placeholder="leer = Einzelpreis">
@@ -1358,11 +1434,10 @@ function openEditDialog(id) {
     const name = dlgForm.elements.name.value.trim();
     const price = dlgForm.elements.price.value.trim();
     const qty = dlgForm.elements.qty.value.trim();
-    if (!name || price === '' || Number(price) < 0) return;
+    if (!name || (price !== '' && Number(price) < 0)) return;
     if (qty !== '' && Number(qty) < 0) return;
-    if (dlgMode === 'weight' && (qty === '' || Number(qty) <= 0)) return;
     item.name = name;
-    item.unitPrice = Number(price);
+    item.unitPrice = price === '' ? null : Number(price);
     item.quantity = qty === '' ? null : Number(qty);
     item.priceType = dlgMode;
     item.category = catSelect.value || null;
@@ -1404,9 +1479,8 @@ function startInlineEdit(span, item, field, { min, step }) {
   input.addEventListener('blur', async () => {
     if (cancelled) { renderItems(); return; }
     const raw = input.value.trim();
-    if (field === 'unitPrice' && (raw === '' || Number(raw) < 0)) { renderItems(); return; }
-    if (field === 'quantity' && raw !== '' && Number(raw) < 0) { renderItems(); return; }
-    item[field] = raw === '' ? (field === 'quantity' ? null : Number(raw)) : Number(raw);
+    if (raw !== '' && Number(raw) < 0) { renderItems(); return; }
+    item[field] = raw === '' ? null : Number(raw);
     await DB.putItem(item);
     if (field === 'unitPrice') await DB.upsertProduct(item.name, item.unitPrice);
     renderItems();
@@ -1515,16 +1589,13 @@ async function submitItem(e) {
   const name = nameInput.value.trim();
   const price = priceInput.value.trim();
   const qty = qtyInput.value.trim();
-  if (!name || price === '' || Number(price) < 0) return;
-  if (formPriceType === 'weight' && (qty === '' || Number(qty) <= 0)) {
-    showToast('Bitte Grammzahl angeben');
-    return;
-  }
+  if (!name) return;
+  if (price !== '' && Number(price) < 0) return;
   const category = catSelect.value === ADD_CATEGORY ? null : catSelect.value || null;
 
   const existing = state.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
   if (existing) {
-    existing.unitPrice = Number(price);
+    existing.unitPrice = price === '' ? null : Number(price);
     existing.priceType = formPriceType;
     if (qty !== '') existing.quantity = Number(qty);
     if (category) existing.category = category;
@@ -1535,7 +1606,7 @@ async function submitItem(e) {
       id: uid(),
       listId: state.currentListId,
       name,
-      unitPrice: Number(price),
+      unitPrice: price === '' ? null : Number(price),
       quantity: qty === '' ? null : Number(qty),
       priceType: formPriceType,
       category,
@@ -1885,6 +1956,7 @@ function showView(name) {
   document.querySelector('.sort-bar').hidden = admin;
   document.getElementById('itemList').hidden = admin;
   document.querySelector('.totals').hidden = admin;
+  document.querySelector('.list-actions').hidden = admin || state.items.length === 0;
   if (admin) renderAdmin();
 }
 
@@ -2039,6 +2111,144 @@ document.getElementById('productList').addEventListener('click', async (e) => {
     }
   }
 });
+
+/* ---------- Liste aufräumen ---------- */
+
+document.getElementById('btnClearDone').addEventListener('click', async () => {
+  if (!state.items.some((i) => i.done)) {
+    showToast('Keine erledigten Artikel auf der Liste');
+    return;
+  }
+  if (!await confirmDialog('Alle erledigten Artikel entfernen?')) return;
+  await DB.deleteItemsOfList(state.currentListId, true);
+  await loadItems();
+});
+
+document.getElementById('btnClearList').addEventListener('click', async () => {
+  if (!state.items.length) return;
+  if (!await confirmDialog('Alle Artikel dieser Liste löschen?')) return;
+  await DB.deleteItemsOfList(state.currentListId, false);
+  await loadItems();
+});
+
+/* ---------- Import ---------- */
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === ';') { row.push(field); field = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(field);
+      field = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  row.push(field);
+  if (row.some((c) => c.trim() !== '')) rows.push(row);
+  return rows;
+}
+
+async function importProductsCsv(file) {
+  const text = await file.text();
+  const rows = parseCsv(text);
+  let count = 0;
+  for (const row of rows) {
+    const name = (row[0] || '').trim();
+    if (!name || /^(name|produktname)$/i.test(name)) continue;
+    const priceRaw = (row[1] || '').trim().replace(',', '.');
+    const price = priceRaw === '' || Number.isNaN(Number(priceRaw)) ? null : Number(priceRaw);
+    const category = (row[2] || '').trim() || null;
+    const unit = (row[3] || '').trim().toLowerCase();
+    await DB.upsertProduct(name, price, category, unit === 'kg' ? 'weight' : 'piece');
+    count++;
+  }
+  await loadProductImages();
+  return count;
+}
+
+document.getElementById('btnImport').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+
+document.getElementById('importFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const count = await importProductsCsv(file);
+    showToast(`✓ ${count} Produkte importiert`);
+    if (document.getElementById('productAdmin').hidden === false) renderAdmin();
+  } catch (err) {
+    showToast('⚠️ Import fehlgeschlagen: ' + (err && err.message ? err.message : err), true);
+  }
+});
+
+/* ---------- Kategorienverwaltung ---------- */
+
+async function openCategoriesDialog() {
+  const dlg = document.createElement('dialog');
+  dlg.innerHTML = `
+    <form method="dialog">
+      <strong>Kategorien verwalten</strong>
+      <ul class="cat-manage-list"></ul>
+      <div class="actions">
+        <button type="button" class="cancel">Schließen</button>
+        <button type="button" class="confirm cat-add">＋ Neu</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dlg);
+  const list = dlg.querySelector('ul');
+  const refreshFormSelect = async () => {
+    await loadCategories();
+    document.getElementById('inputCategory').innerHTML = categoryOptions('');
+  };
+  const render = async () => {
+    const cats = (await DB.getCategories()).sort((a, b) => collator.compare(a.name, b.name));
+    list.innerHTML = cats
+      .map((c) => `
+        <li data-cat="${esc(c.nameLower)}">
+          <span>${esc(c.name)}</span>
+          <button type="button" class="cat-del" title="Kategorie löschen">✕</button>
+        </li>`)
+      .join('');
+  };
+  list.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.cat-del');
+    if (!btn) return;
+    const li = btn.closest('li');
+    const catName = li.querySelector('span').textContent;
+    if (!await confirmDialog(`Kategorie „${catName}“ löschen? Artikel behalten ihre Angabe.`)) return;
+    await DB.deleteCategory(li.dataset.cat);
+    await refreshFormSelect();
+    render();
+  });
+  dlg.querySelector('.cat-add').addEventListener('click', async () => {
+    const name = await promptDialog('Name der neuen Kategorie:');
+    if (!name) return;
+    if (state.categories.some((c) => c.toLowerCase() === name.toLowerCase())) return;
+    await DB.addCategory(name);
+    await refreshFormSelect();
+    render();
+  });
+  dlg.querySelector('.cancel').onclick = () => dlg.close();
+  dlg.addEventListener('close', () => dlg.remove());
+  render();
+  dlg.showModal();
+}
+
+document.getElementById('btnCategories').addEventListener('click', openCategoriesDialog);
 
 /* ---------- Beenden ---------- */
 
