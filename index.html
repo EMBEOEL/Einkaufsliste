@@ -169,10 +169,17 @@ dialog .actions.column button { width: 100%; }
 
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
 }
+
+.tool-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tool-menu .tool-btn { flex: 1 1 30%; }
 
 .toolbar .tool-btn { flex: 1 1 30%; }
 
@@ -358,7 +365,7 @@ dialog .mode-toggle { margin: 4px 0; }
   border-radius: 8px;
   box-shadow: 0 6px 16px rgba(0,0,0,.12);
   z-index: 20;
-  max-height: 240px;
+  max-height: 180px;
   overflow-y: auto;
 }
 
@@ -767,13 +774,16 @@ dialog .cancel { background: var(--border); }
       <button id="btnDeleteList" class="icon-btn danger" title="Liste löschen">🗑</button>
     </div>
     <div class="toolbar">
-      <button id="btnAdmin" class="tool-btn">🗂 Artikel</button>
-      <button id="btnExport" class="tool-btn" title="Produktdatenbank exportieren">📤 Export</button>
-      <button id="btnImport" class="tool-btn" title="Produktdatenbank aus CSV importieren">📥 Import</button>
-      <button id="btnCategories" class="tool-btn" title="Kategorien verwalten">🏷 Kategorien</button>
-      <button id="btnInfo" class="tool-btn">ℹ Info</button>
-      <button id="btnUpdate" class="tool-btn" title="Neueste Version suchen und automatisch installieren">🔄 Update</button>
-      <button id="btnExit" class="tool-btn">⏻ Beenden</button>
+      <button id="btnMenu" class="tool-btn">☰ Menü</button>
+      <div id="toolMenu" class="tool-menu" hidden>
+        <button id="btnAdmin" class="tool-btn">🗂 Artikel</button>
+        <button id="btnExport" class="tool-btn" title="Produktdatenbank exportieren">📤 Export</button>
+        <button id="btnImport" class="tool-btn" title="Produktdatenbank aus CSV importieren">📥 Import</button>
+        <button id="btnCategories" class="tool-btn" title="Kategorien verwalten">🏷 Kategorien</button>
+        <button id="btnInfo" class="tool-btn">ℹ Info</button>
+        <button id="btnUpdate" class="tool-btn" title="Neueste Version suchen und automatisch installieren">🔄 Update</button>
+        <button id="btnExit" class="tool-btn">⏻ Beenden</button>
+      </div>
     </div>
     <div id="installBanner" class="install-banner" hidden>
       <button id="btnInstall" class="install-btn">📲 App installieren</button>
@@ -1076,7 +1086,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.14.2';
+const APP_VERSION = '1.15.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1665,6 +1675,13 @@ async function openInfoDialog() {
 /* ---------- Event-Handler ---------- */
 
 document.getElementById('itemForm').addEventListener('submit', submitItem);
+
+['inputName', 'inputPrice', 'inputQty'].forEach((id) => {
+  const el = document.getElementById(id);
+  el.addEventListener('focus', () => {
+    setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350);
+  });
+});
 document.getElementById('inputName').addEventListener('input', showSuggestions);
 document.getElementById('inputName').addEventListener('blur', () => setTimeout(hideSuggestions, 150));
 document.getElementById('inputPrice').addEventListener('blur', () => {
@@ -2111,6 +2128,20 @@ document.getElementById('btnAdmin').addEventListener('click', () => {
   showView(adminOpen ? 'list' : 'admin');
 });
 document.getElementById('btnAdminBack').addEventListener('click', () => showView('list'));
+
+const toolMenu = document.getElementById('toolMenu');
+const btnMenu = document.getElementById('btnMenu');
+function closeToolMenu() {
+  toolMenu.hidden = true;
+  btnMenu.textContent = '☰ Menü';
+}
+btnMenu.addEventListener('click', () => {
+  toolMenu.hidden = !toolMenu.hidden;
+  btnMenu.textContent = toolMenu.hidden ? '☰ Menü' : '✕ Schließen';
+});
+toolMenu.addEventListener('click', (e) => {
+  if (e.target.closest('.tool-btn')) closeToolMenu();
+});
 document.getElementById('adminSearch').addEventListener('input', renderAdmin);
 document.getElementById('productList').addEventListener('click', async (e) => {
   const li = e.target.closest('li.admin-item');
