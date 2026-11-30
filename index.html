@@ -602,8 +602,6 @@ dialog label input { color: var(--text); }
 
 .list-action-btn.danger { color: var(--danger); border-color: #f2c8c4; }
 
-.admin-tools { display: flex; gap: 8px; }
-
 .cat-manage-list {
   list-style: none;
   margin: 8px 0;
@@ -757,6 +755,8 @@ dialog .cancel { background: var(--border); }
     <div class="toolbar">
       <button id="btnAdmin" class="tool-btn">🗂 Artikel</button>
       <button id="btnExport" class="tool-btn" title="Produktdatenbank exportieren">📤 Export</button>
+      <button id="btnImport" class="tool-btn" title="Produktdatenbank aus CSV importieren">📥 Import</button>
+      <button id="btnCategories" class="tool-btn" title="Kategorien verwalten">🏷 Kategorien</button>
       <button id="btnInfo" class="tool-btn">ℹ Info</button>
       <button id="btnUpdate" class="tool-btn" title="Neueste Version suchen und automatisch installieren">🔄 Update</button>
       <button id="btnExit" class="tool-btn">⏻ Beenden</button>
@@ -832,11 +832,7 @@ dialog .cancel { background: var(--border); }
         <button id="btnAdminBack" class="tool-btn">← Zurück</button>
         <strong>Artikel verwalten</strong>
       </div>
-      <div class="admin-tools">
-        <button type="button" id="btnImport" class="tool-btn">📥 Import</button>
-        <button type="button" id="btnCategories" class="tool-btn">🏷 Kategorien</button>
-        <input id="importFile" type="file" accept=".csv,text/csv" hidden>
-      </div>
+      <input id="importFile" type="file" accept=".csv,text/csv" hidden>
       <input id="adminSearch" type="search" placeholder="Artikel suchen …">
       <p id="adminEmpty" class="empty-hint" hidden>Noch keine Produkte gespeichert.</p>
       <ul id="productList" class="admin-list"></ul>
@@ -1058,7 +1054,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.14.1';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
