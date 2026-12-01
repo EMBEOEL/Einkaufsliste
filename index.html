@@ -1086,7 +1086,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.15.1';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1525,10 +1525,9 @@ function saveDraft() {
     name: document.getElementById('inputName').value,
     price: document.getElementById('inputPrice').value,
     qty: document.getElementById('inputQty').value,
-    category: document.getElementById('inputCategory').value,
     priceType: formPriceType,
   };
-  if (draft.name.trim() || draft.price || draft.qty || draft.category) {
+  if (draft.name.trim() || draft.price || draft.qty) {
     localStorage.setItem(draftKey(state.currentListId), JSON.stringify(draft));
   } else {
     localStorage.removeItem(draftKey(state.currentListId));
@@ -1545,9 +1544,7 @@ function restoreDraft() {
     document.getElementById('inputName').value = draft.name || '';
     document.getElementById('inputPrice').value = draft.price || '';
     document.getElementById('inputQty').value = draft.qty || '';
-    if (draft.category && draft.category !== ADD_CATEGORY) {
-      document.getElementById('inputCategory').value = draft.category;
-    }
+    document.getElementById('inputCategory').value = '';
   } catch (err) {
     localStorage.removeItem(draftKey(state.currentListId));
   }
@@ -1647,6 +1644,7 @@ async function submitItem(e) {
   nameInput.value = '';
   priceInput.value = '';
   qtyInput.value = '';
+  catSelect.value = '';
   clearDraft();
   hideSuggestions();
   nameInput.focus();
