@@ -1,16 +1,34 @@
 <!DOCTYPE html>
+<!--
+  Einkaufsliste – PWA
+  Copyright © eMBeOeL. Alle Rechte vorbehalten.
+  Nicht autorisiertes Kopieren, Verändern oder Weiterverbreiten ist untersagt.
+-->
 <html lang="de">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Einkaufsliste</title>
   <meta name="description" content="Einkaufslisten mit Preisen, offline nutzbar">
+  <meta name="author" content="eMBeOeL">
+  <meta name="copyright" content="© eMBeOeL – Alle Rechte vorbehalten">
   <meta name="theme-color" content="#2e7d32">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <style>
 [hidden] { display: none !important; }
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input, textarea, select {
+  -webkit-user-select: text;
+  user-select: text;
+}
 
 :root {
   --green: #2e7d32;
@@ -1069,6 +1087,23 @@ window.DB = DB;
 window.addEventListener('error', (e) => {
   showToast('⚠️ Fehler: ' + (e.message || 'unbekannt'), true);
 });
+
+/* Kopierschutz: Kontextmenü und Markieren/Kopieren außerhalb von Eingabefeldern sperren */
+document.addEventListener('contextmenu', (e) => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  e.preventDefault();
+});
+document.addEventListener('copy', (e) => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  e.preventDefault();
+});
+document.addEventListener('cut', (e) => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  e.preventDefault();
+});
 window.addEventListener('unhandledrejection', (e) => {
   const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason || 'unbekannt');
   showToast('⚠️ Fehler: ' + reason, true);
@@ -1086,7 +1121,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.15.1';
+const APP_VERSION = '1.16.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1660,6 +1695,7 @@ async function openInfoDialog() {
       <strong>🛒 Einkaufsliste</strong>
       <p class="info-line">Version <strong>${APP_VERSION}</strong></p>
       <p class="info-line">${lists.length} Liste(n) · ${totalItems} Artikel gespeichert</p>
+      <p class="info-line muted">© ${new Date().getFullYear()} eMBeOeL – Alle Rechte vorbehalten.</p>
       <p class="info-line muted">Alle Daten liegen lokal in diesem Gerät (IndexedDB) – offline nutzbar.</p>
       <div class="actions">
         <button type="submit" class="confirm">Schließen</button>
@@ -1741,7 +1777,7 @@ sortSelect.addEventListener('change', () => {
   renderItems();
 });
 
-document.getElementById('footerVersion').textContent = `Version ${APP_VERSION}`;
+document.getElementById('footerVersion').textContent = `Version ${APP_VERSION} · © ${new Date().getFullYear()} eMBeOeL`;
 
 /* ---------- Update ---------- */
 
