@@ -80,3 +80,15 @@ icons/          – App-Icons (erzeugt mit tools/make_icons.py)
 - `lists`: `{ id, name, createdAt }`
 - `items`: `{ id, listId, name, unitPrice, quantity, done, createdAt }` – `quantity = null` ⇒ Gesamtpreis = Einzelpreis
 - `products`: `{ nameLower, name, unitPrice }` – Produktkatalog für die Vorschläge
+
+## Urheberrecht / Copyright
+
+**© eMBeOeL – Alle Rechte vorbehalten.**
+
+Diese Anwendung und ihr Quellcode sind urheberrechtlich geschützt. Kopieren,
+Verändern, Weiterverbreiten oder öffentliche Zugänglichmachung – ganz oder
+auszugsweise – ist ohne ausdrückliche schriftliche Zustimmung des Urhebers
+nicht gestattet.
+
+Hinweis: Die App speichert alle Daten ausschließlich lokal auf dem Gerät
+(IndexedDB). Es findet keine Übertragung von Daten an Dritte statt.
