@@ -44,6 +44,13 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Produkt-Datenbank**: gekaufte Produkte werden lokal gespeichert; ab den **ersten 3
   Buchstaben** erscheinen Vorschläge mit gespeichertem Preis – ein Klick übernimmt Name und
   Einzelpreis, das Mengenfeld bleibt leer
+- **Vorrat & Haltbarkeit (🧺)**: Beim Hinzufügen eines Artikels mit angehaktem
+  „🥫 Lebensmittel“ fragt die App, ob gleich ein **MHD** erfasst werden soll – dann
+  **Lagerort** wählen (**Gefriertruhe, Kühlschrank, Speisekammer**). Die
+  **Vorratsübersicht** (Menü → 🧺 Vorrat) gruppiert nach Lagerort und sortiert nach
+  Dringlichkeit (rot zuerst): **grün** = mehr als 7 Tage bis zum MHD, **orange** = 3–7 Tage,
+  **rot** = 2 Tage oder weniger (bzw. abgelaufen). Einträge lassen sich bearbeiten (✎)
+  und entfernen (✕)
 
 ## Installation
 

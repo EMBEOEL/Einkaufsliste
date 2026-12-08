@@ -39,6 +39,12 @@ input, textarea, select {
   --muted: #7a827a;
   --border: #dfe5df;
   --danger: #c62828;
+  --mhd-green-bg: #2e7d32;
+  --mhd-green-soft: #e8f5e9;
+  --mhd-orange-bg: #ef6c00;
+  --mhd-orange-soft: #fff3e0;
+  --mhd-red-bg: #c62828;
+  --mhd-red-soft: #fdecea;
 }
 
 * { box-sizing: border-box; }
@@ -285,6 +291,109 @@ dialog .actions.column button { width: 100%; }
   background: #eef3ee;
   font-size: 1.1rem;
 }
+
+/* ---------- Lebensmittel-Checkbox & Vorratsansicht (MHD) ---------- */
+
+.food-field { grid-column: 1 / -1; }
+
+.food-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .92rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.food-check input { width: 20px; height: 20px; accent-color: var(--green); }
+
+#pantryView { display: flex; flex-direction: column; gap: 10px; }
+
+.pantry-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .82rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.legend-dot.mhd-green { background: var(--mhd-green-bg); }
+.legend-dot.mhd-orange { background: var(--mhd-orange-bg); }
+.legend-dot.mhd-red { background: var(--mhd-red-bg); }
+
+.pantry-group-title {
+  font-size: .95rem;
+  margin: 8px 0 4px;
+  color: var(--text);
+}
+
+.pantry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pantry-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.pantry-item.mhd-green { border-left-color: var(--mhd-green-bg); background: var(--mhd-green-soft); }
+.pantry-item.mhd-orange { border-left-color: var(--mhd-orange-bg); background: var(--mhd-orange-soft); }
+.pantry-item.mhd-red { border-left-color: var(--mhd-red-bg); background: var(--mhd-red-soft); }
+
+.pantry-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pantry-info strong {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.pantry-info small { color: var(--muted); }
+
+.pantry-info small.mhd-red { color: var(--danger); font-weight: 600; }
+
+.pantry-item .edit,
+.pantry-item .delete {
+  border: none;
+  background: #eef3ee;
+  color: var(--text);
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+  flex: none;
+}
+
+.pantry-item .edit:hover { background: #e2f0e3; }
+.pantry-item .delete:hover { background: #fdecea; color: var(--danger); }
 
 .icon-btn {
   border: none;
@@ -798,6 +907,7 @@ dialog .cancel { background: var(--border); }
         <button id="btnExport" class="tool-btn" title="Produktdatenbank exportieren">📤 Export</button>
         <button id="btnImport" class="tool-btn" title="Produktdatenbank aus CSV importieren">📥 Import</button>
         <button id="btnCategories" class="tool-btn" title="Kategorien verwalten">🏷 Kategorien</button>
+        <button id="btnPantry" class="tool-btn" title="Vorratsübersicht mit Haltbarkeitsdaten">🧺 Vorrat</button>
         <button id="btnInfo" class="tool-btn">ℹ Info</button>
         <button id="btnUpdate" class="tool-btn" title="Neueste Version suchen und automatisch installieren">🔄 Update</button>
         <button id="btnExit" class="tool-btn">⏻ Beenden</button>
@@ -832,6 +942,12 @@ dialog .cancel { background: var(--border); }
       <div class="field qty-field">
         <label for="inputQty" id="qtyLabel">Menge</label>
         <input id="inputQty" type="number" min="0" step="any" inputmode="decimal" placeholder="1">
+      </div>
+      <div class="field food-field">
+        <label class="food-check">
+          <input id="inputFood" type="checkbox">
+          🥫 Lebensmittel (MHD erfassen)
+        </label>
       </div>
       <button type="submit" class="add-btn">Hinzufügen</button>
     </form>
@@ -880,6 +996,20 @@ dialog .cancel { background: var(--border); }
       <ul id="productList" class="admin-list"></ul>
     </section>
 
+    <section id="pantryView" hidden>
+      <div class="admin-bar">
+        <button id="btnPantryBack" class="tool-btn">← Zurück</button>
+        <strong>🧺 Vorratsübersicht</strong>
+      </div>
+      <p class="pantry-legend">
+        <span class="legend-dot mhd-red"></span> ≤ 2 Tage&nbsp;&nbsp;
+        <span class="legend-dot mhd-orange"></span> 3–7 Tage&nbsp;&nbsp;
+        <span class="legend-dot mhd-green"></span> &gt; 7 Tage
+      </p>
+      <p id="pantryEmpty" class="empty-hint" hidden>Noch keine Lebensmittel im Vorrat. Beim Hinzufügen „🥫 Lebensmittel“ anhaken, dann wird nach dem Einkauf nach dem MHD gefragt.</p>
+      <div id="pantryGroups"></div>
+    </section>
+
     <footer class="footer" id="footerVersion"></footer>
   </main>
 
@@ -887,7 +1017,7 @@ dialog .cancel { background: var(--border); }
 'use strict';
 
 const DB_NAME = 'einkaufsliste';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const DEFAULT_CATEGORIES = [
   'Brot',
@@ -926,6 +1056,10 @@ function openDB() {
         for (const name of DEFAULT_CATEGORIES) {
           categories.put({ nameLower: name.toLowerCase(), name });
         }
+      }
+      if (!db.objectStoreNames.contains('pantry')) {
+        const pantry = db.createObjectStore('pantry', { keyPath: 'id' });
+        pantry.createIndex('lagerort', 'lagerort');
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -1076,6 +1210,18 @@ const DB = {
       s.delete(oldNameLower);
       s.put({ nameLower: newName.trim().toLowerCase(), name: newName.trim() });
     }),
+
+  getPantry: () =>
+    withStore('pantry', 'readonly', (s) => reqAsPromise(s.getAll())),
+
+  addPantry: (entry) =>
+    withStore('pantry', 'readwrite', (s) => { s.add(entry); }),
+
+  putPantry: (entry) =>
+    withStore('pantry', 'readwrite', (s) => { s.put(entry); }),
+
+  deletePantry: (id) =>
+    withStore('pantry', 'readwrite', (s) => { s.delete(id); }),
 };
 
 window.DB = DB;
@@ -1121,7 +1267,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.17.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1646,6 +1792,7 @@ async function submitItem(e) {
   const priceInput = document.getElementById('inputPrice');
   const qtyInput = document.getElementById('inputQty');
   const catSelect = document.getElementById('inputCategory');
+  const foodChecked = document.getElementById('inputFood').checked;
   const name = nameInput.value.trim();
   const price = priceInput.value.trim();
   const qty = qtyInput.value.trim();
@@ -1680,10 +1827,22 @@ async function submitItem(e) {
   priceInput.value = '';
   qtyInput.value = '';
   catSelect.value = '';
+  document.getElementById('inputFood').checked = false;
   clearDraft();
   hideSuggestions();
   nameInput.focus();
   await loadItems();
+  /* Lebensmittel gekauft → nach MHD fragen; bei „Nein“ bleibt die Einkaufsmaske offen */
+  if (foodChecked) await askMhdAfterPurchase(name);
+}
+
+async function askMhdAfterPurchase(name) {
+  try {
+    if (!await confirmDialog(`MHD für „${name}“ jetzt erfassen?`, 'Ja')) return;
+    await openPantryDialog({ name });
+  } catch (err) {
+    showToast('⚠️ MHD konnte nicht gespeichert werden: ' + (err && err.message ? err.message : err), true);
+  }
 }
 
 async function openInfoDialog() {
@@ -2020,13 +2179,17 @@ async function exportDatabase() {
 
 function showView(name) {
   const admin = name === 'admin';
+  const pantry = name === 'pantry';
+  const otherView = admin || pantry;
   document.getElementById('productAdmin').hidden = !admin;
-  document.getElementById('itemForm').hidden = admin;
-  document.querySelector('.sort-bar').hidden = admin;
-  document.getElementById('itemList').hidden = admin;
-  document.querySelector('.totals').hidden = admin;
-  document.querySelector('.list-actions').hidden = admin || state.items.length === 0;
+  document.getElementById('pantryView').hidden = !pantry;
+  document.getElementById('itemForm').hidden = otherView;
+  document.querySelector('.sort-bar').hidden = otherView;
+  document.getElementById('itemList').hidden = otherView;
+  document.querySelector('.totals').hidden = otherView;
+  document.querySelector('.list-actions').hidden = otherView || state.items.length === 0;
   if (admin) renderAdmin();
+  if (pantry) renderPantry();
 }
 
 async function renderAdmin() {
@@ -2192,6 +2355,156 @@ document.getElementById('productList').addEventListener('click', async (e) => {
       await loadProductImages();
       renderAdmin();
     }
+  }
+});
+
+/* ---------- Vorrat / Haltbarkeit (MHD) ---------- */
+
+const PANTRY_LOCATIONS = ['Gefriertruhe', 'Kühlschrank', 'Speisekammer'];
+
+/* Tage bis zum MHD (0 = heute); Datum wird als lokales Datum gelesen */
+function daysUntilMhd(mhd) {
+  if (!mhd) return null;
+  const [y, m, d] = mhd.split('-').map(Number);
+  const mhdDate = new Date(y, m - 1, d);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((mhdDate - today) / 86400000);
+}
+
+/* Farblogik: ≤ 2 Tage (oder abgelaufen) rot · 3–7 Tage orange · > 7 Tage grün */
+function mhdColorClass(days) {
+  if (days === null) return '';
+  if (days <= 2) return 'mhd-red';
+  if (days <= 7) return 'mhd-orange';
+  return 'mhd-green';
+}
+
+function mhdDaysText(days) {
+  if (days === null) return '';
+  if (days < -1) return `${-days} Tage abgelaufen`;
+  if (days === -1) return 'seit gestern abgelaufen';
+  if (days === 0) return 'heute ablaufend';
+  if (days === 1) return 'noch 1 Tag';
+  if (days <= 7) return `noch ${days} Tage`;
+  return `noch ${days} Tage`;
+}
+
+const fmtMhd = (mhd) => {
+  if (!mhd) return '–';
+  const [y, m, d] = mhd.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+const isoDatePlusDays = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+async function openPantryDialog(entry) {
+  return new Promise((resolve) => {
+    const isNew = !entry.id;
+    const dlg = document.createElement('dialog');
+    dlg.innerHTML = `
+      <form method="dialog">
+        <strong>${isNew ? 'MHD erfassen' : 'Vorrat bearbeiten'}</strong>
+        <p class="info-line muted">${esc(entry.name)}</p>
+        <label>MHD (Mindesthaltbarkeitsdatum)
+          <input name="mhd" type="date" required min="${isoDatePlusDays(0)}" value="${entry.mhd || ''}">
+        </label>
+        <label>Lagerort
+          <select name="lagerort">
+            ${PANTRY_LOCATIONS.map((loc) =>
+              `<option value="${loc}"${entry.lagerort === loc ? ' selected' : ''}>${loc}</option>`).join('')}
+          </select>
+        </label>
+        <div class="actions">
+          <button type="button" class="cancel">Abbrechen</button>
+          <button type="submit" class="confirm">Speichern</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const form = dlg.querySelector('form');
+    dlg.querySelector('.cancel').onclick = () => dlg.close();
+    form.onsubmit = async () => {
+      try {
+        const mhd = form.elements.mhd.value;
+        const lagerort = form.elements.lagerort.value;
+        if (isNew) {
+          await DB.addPantry({
+            id: uid(),
+            name: entry.name,
+            nameLower: entry.name.trim().toLowerCase(),
+            mhd,
+            lagerort,
+            addedAt: Date.now(),
+          });
+          showToast(`🧺 „${entry.name}“ ist jetzt im Vorrat (${lagerort})`);
+        } else {
+          const updated = { ...entry, mhd, lagerort };
+          await DB.putPantry(updated);
+          showToast('✓ Vorrat aktualisiert');
+        }
+        if (!document.getElementById('pantryView').hidden) await renderPantry();
+      } catch (err) {
+        showToast('⚠️ Fehler: ' + (err && err.message ? err.message : err), true);
+      }
+    };
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(); });
+    dlg.showModal();
+  });
+}
+
+async function renderPantry() {
+  const entries = await DB.getPantry();
+  const groups = document.getElementById('pantryGroups');
+  document.getElementById('pantryEmpty').hidden = entries.length > 0;
+  groups.innerHTML = PANTRY_LOCATIONS
+    .map((loc) => ({
+      loc,
+      items: entries
+        .filter((e2) => e2.lagerort === loc)
+        .map((e2) => ({ ...e2, days: daysUntilMhd(e2.mhd), color: mhdColorClass(daysUntilMhd(e2.mhd)) }))
+        .sort((a, b) => {
+          const rank = { 'mhd-red': 0, 'mhd-orange': 1, 'mhd-green': 2 };
+          if (rank[a.color] !== rank[b.color]) return rank[a.color] - rank[b.color];
+          return (a.days ?? 9999) - (b.days ?? 9999);
+        }),
+    }))
+    .filter((g) => g.items.length > 0)
+    .map((g) => `
+      <h3 class="pantry-group-title">${g.loc} (${g.items.length})</h3>
+      <ul class="pantry-list">
+        ${g.items.map((it) => `
+          <li class="pantry-item ${it.color}" data-id="${esc(it.id)}">
+            <div class="pantry-info">
+              <strong>${esc(it.name)}</strong>
+              <small class="${it.color}">MHD ${fmtMhd(it.mhd)} · ${mhdDaysText(it.days)}</small>
+            </div>
+            <button class="edit" title="MHD/Lagerort bearbeiten">✎</button>
+            <button class="delete" title="Aus dem Vorrat entfernen">✕</button>
+          </li>`).join('')}
+      </ul>`)
+    .join('');
+}
+
+document.getElementById('btnPantry').addEventListener('click', () => showView('pantry'));
+document.getElementById('btnPantryBack').addEventListener('click', () => showView('list'));
+document.getElementById('pantryGroups').addEventListener('click', async (e) => {
+  const li = e.target.closest('li.pantry-item');
+  if (!li) return;
+  const entries = await DB.getPantry();
+  const entry = entries.find((x) => x.id === li.dataset.id);
+  if (!entry) return;
+  if (e.target.closest('.edit')) {
+    openPantryDialog(entry);
+  } else if (e.target.closest('.delete')) {
+    if (!await confirmDialog(`„${entry.name}“ aus dem Vorrat entfernen?`)) return;
+    await DB.deletePantry(entry.id);
+    showToast('✓ Aus dem Vorrat entfernt');
+    await renderPantry();
   }
 });
 
