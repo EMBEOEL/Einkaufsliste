@@ -93,7 +93,9 @@ icons/          – App-Icons (erzeugt mit tools/make_icons.py)
 
 ## Urheberrecht / Copyright
 
-**© eMBeOeL – Alle Rechte vorbehalten.**
+**Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.**
+(Im Info-Dialog und in der Fußzeile der App wird die Jahreszahl automatisch
+aktuell gehalten.)
 
 Diese Anwendung und ihr Quellcode sind urheberrechtlich geschützt. Kopieren,
 Verändern, Weiterverbreiten oder öffentliche Zugänglichmachung – ganz oder

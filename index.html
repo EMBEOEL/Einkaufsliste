@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Einkaufsliste – PWA
-  Copyright © eMBeOeL. Alle Rechte vorbehalten.
+  Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten.
   Nicht autorisiertes Kopieren, Verändern oder Weiterverbreiten ist untersagt.
 -->
 <html lang="de">
@@ -11,7 +11,7 @@
   <title>Einkaufsliste</title>
   <meta name="description" content="Einkaufslisten mit Preisen, offline nutzbar">
   <meta name="author" content="eMBeOeL">
-  <meta name="copyright" content="© eMBeOeL – Alle Rechte vorbehalten">
+  <meta name="copyright" content="Copyright © by eMBeOeL 2026 – unterstützt von Vibe. Alle Rechte vorbehalten">
   <meta name="theme-color" content="#2e7d32">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
@@ -1278,7 +1278,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.18.1';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1865,7 +1865,7 @@ async function openInfoDialog() {
       <strong>🛒 Einkaufsliste</strong>
       <p class="info-line">Version <strong>${APP_VERSION}</strong></p>
       <p class="info-line">${lists.length} Liste(n) · ${totalItems} Artikel gespeichert</p>
-      <p class="info-line muted">© ${new Date().getFullYear()} eMBeOeL – Alle Rechte vorbehalten.</p>
+      <p class="info-line muted">Copyright © by eMBeOeL ${new Date().getFullYear()} – unterstützt von Vibe. Alle Rechte vorbehalten.</p>
       <p class="info-line muted">Alle Daten liegen lokal in diesem Gerät (IndexedDB) – offline nutzbar.</p>
       <div class="actions">
         <button type="submit" class="confirm">Schließen</button>
@@ -1947,7 +1947,7 @@ sortSelect.addEventListener('change', () => {
   renderItems();
 });
 
-document.getElementById('footerVersion').textContent = `Version ${APP_VERSION} · © ${new Date().getFullYear()} eMBeOeL`;
+document.getElementById('footerVersion').textContent = `Version ${APP_VERSION} · Copyright © by eMBeOeL ${new Date().getFullYear()} – unterstützt von Vibe. Alle Rechte vorbehalten.`;
 
 /* ---------- Update ---------- */
 
