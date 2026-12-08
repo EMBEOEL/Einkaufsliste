@@ -379,6 +379,17 @@ dialog .actions.column button { width: 100%; }
 
 .pantry-info small.mhd-red { color: var(--danger); font-weight: 600; }
 
+.pantry-qty {
+  display: inline-block;
+  background: #eef3ee;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 1px 8px;
+  font-size: .85rem;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
 .pantry-item .edit,
 .pantry-item .delete {
   border: none;
@@ -1267,7 +1278,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.18.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -2403,6 +2414,20 @@ const isoDatePlusDays = (n) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
+/* Manuelle Datumseingabe „TT.MM.JJJJ“ → ISO „JJJJ-MM-TT“ (oder null bei ungültig) */
+function parseMhdInput(text) {
+  const m = String(text || '').trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  let year = Number(m[3]);
+  if (m[3].length === 2) year = 2000 + year;
+  const dt = new Date(year, month - 1, day);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+  const p = (x) => String(x).padStart(2, '0');
+  return `${year}-${p(month)}-${p(day)}`;
+}
+
 async function openPantryDialog(entry) {
   return new Promise((resolve) => {
     const isNew = !entry.id;
@@ -2411,8 +2436,12 @@ async function openPantryDialog(entry) {
       <form method="dialog">
         <strong>${isNew ? 'MHD erfassen' : 'Vorrat bearbeiten'}</strong>
         <p class="info-line muted">${esc(entry.name)}</p>
-        <label>MHD (Mindesthaltbarkeitsdatum)
-          <input name="mhd" type="date" required min="${isoDatePlusDays(0)}" value="${entry.mhd || ''}">
+        <label>MHD (TT.MM.JJJJ)
+          <input name="mhd" type="text" inputmode="numeric" autocomplete="off" required
+                 placeholder="z. B. 24.12.2025" value="${entry.mhd ? fmtMhd(entry.mhd) : ''}">
+        </label>
+        <label>Anzahl
+          <input name="menge" type="number" min="1" step="1" inputmode="numeric" value="${entry.menge || 1}">
         </label>
         <label>Lagerort
           <select name="lagerort">
@@ -2428,9 +2457,17 @@ async function openPantryDialog(entry) {
     document.body.appendChild(dlg);
     const form = dlg.querySelector('form');
     dlg.querySelector('.cancel').onclick = () => dlg.close();
-    form.onsubmit = async () => {
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
       try {
-        const mhd = form.elements.mhd.value;
+        const mhd = parseMhdInput(form.elements.mhd.value);
+        if (!mhd) {
+          showToast('⚠️ Bitte Datum als TT.MM.JJJJ eingeben (z. B. 24.12.2025)', true);
+          return;
+        }
+        if (daysUntilMhd(mhd) < 0 &&
+            !await confirmDialog('Das MHD liegt in der Vergangenheit – trotzdem speichern?', 'Ja')) return;
+        const menge = Math.max(1, Math.round(Number(form.elements.menge.value) || 1));
         const lagerort = form.elements.lagerort.value;
         if (isNew) {
           await DB.addPantry({
@@ -2438,16 +2475,18 @@ async function openPantryDialog(entry) {
             name: entry.name,
             nameLower: entry.name.trim().toLowerCase(),
             mhd,
+            menge,
             lagerort,
             addedAt: Date.now(),
           });
-          showToast(`🧺 „${entry.name}“ ist jetzt im Vorrat (${lagerort})`);
+          showToast(`🧺 „${entry.name}“ ist jetzt im Vorrat (${lagerort}${menge > 1 ? ' · ' + menge + '×' : ''})`);
         } else {
-          const updated = { ...entry, mhd, lagerort };
+          const updated = { ...entry, mhd, menge, lagerort };
           await DB.putPantry(updated);
           showToast('✓ Vorrat aktualisiert');
         }
         if (!document.getElementById('pantryView').hidden) await renderPantry();
+        dlg.close();
       } catch (err) {
         showToast('⚠️ Fehler: ' + (err && err.message ? err.message : err), true);
       }
@@ -2474,19 +2513,22 @@ async function renderPantry() {
         }),
     }))
     .filter((g) => g.items.length > 0)
-    .map((g) => `
-      <h3 class="pantry-group-title">${g.loc} (${g.items.length})</h3>
+    .map((g) => {
+      const units = g.items.reduce((n, it) => n + (it.menge || 1), 0);
+      return `
+      <h3 class="pantry-group-title">${g.loc} · ${units} ${units === 1 ? 'Artikel' : 'Artikel'} · ${g.items.length} ${g.items.length === 1 ? 'Position' : 'Positionen'}</h3>
       <ul class="pantry-list">
         ${g.items.map((it) => `
           <li class="pantry-item ${it.color}" data-id="${esc(it.id)}">
             <div class="pantry-info">
-              <strong>${esc(it.name)}</strong>
+              <strong>${esc(it.name)}${(it.menge || 1) > 1 ? ` <span class="pantry-qty">× ${it.menge}</span>` : ''}</strong>
               <small class="${it.color}">MHD ${fmtMhd(it.mhd)} · ${mhdDaysText(it.days)}</small>
             </div>
-            <button class="edit" title="MHD/Lagerort bearbeiten">✎</button>
-            <button class="delete" title="Aus dem Vorrat entfernen">✕</button>
+            <button class="edit" title="MHD/Anzahl/Lagerort bearbeiten">✎</button>
+            <button class="delete" title="${(it.menge || 1) > 1 ? 'Eines entfernen' : 'Aus dem Vorrat entfernen'}">✕</button>
           </li>`).join('')}
-      </ul>`)
+      </ul>`;
+    })
     .join('');
 }
 
@@ -2501,10 +2543,18 @@ document.getElementById('pantryGroups').addEventListener('click', async (e) => {
   if (e.target.closest('.edit')) {
     openPantryDialog(entry);
   } else if (e.target.closest('.delete')) {
-    if (!await confirmDialog(`„${entry.name}“ aus dem Vorrat entfernen?`)) return;
-    await DB.deletePantry(entry.id);
-    showToast('✓ Aus dem Vorrat entfernt');
-    await renderPantry();
+    const menge = entry.menge || 1;
+    if (menge > 1) {
+      /* Bei mehreren: einzeln abzählen, ohne Rückfrage */
+      await DB.putPantry({ ...entry, menge: menge - 1 });
+      showToast(`✓ 1 × „${entry.name}“ entfernt · noch ${menge - 1} im Vorrat`);
+      await renderPantry();
+    } else {
+      if (!await confirmDialog(`„${entry.name}“ aus dem Vorrat entfernen?`)) return;
+      await DB.deletePantry(entry.id);
+      showToast('✓ Aus dem Vorrat entfernt');
+      await renderPantry();
+    }
   }
 });
 

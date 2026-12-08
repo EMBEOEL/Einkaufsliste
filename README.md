@@ -46,11 +46,14 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
   Einzelpreis, das Mengenfeld bleibt leer
 - **Vorrat & Haltbarkeit (🧺)**: Beim Hinzufügen eines Artikels mit angehaktem
   „🥫 Lebensmittel“ fragt die App, ob gleich ein **MHD** erfasst werden soll – dann
-  **Lagerort** wählen (**Gefriertruhe, Kühlschrank, Speisekammer**). Die
-  **Vorratsübersicht** (Menü → 🧺 Vorrat) gruppiert nach Lagerort und sortiert nach
-  Dringlichkeit (rot zuerst): **grün** = mehr als 7 Tage bis zum MHD, **orange** = 3–7 Tage,
-  **rot** = 2 Tage oder weniger (bzw. abgelaufen). Einträge lassen sich bearbeiten (✎)
-  und entfernen (✕)
+  **Anzahl** und **Lagerort** wählen (**Gefriertruhe, Kühlschrank, Speisekammer**).
+  Datumseingabe manuell als **TT.MM.JJJJ** (funktioniert ohne spezielle Tastatur);
+  bei Datum in der Vergangenheit kommt eine Rückfrage. Die
+  **Vorratsübersicht** (Menü → 🧺 Vorrat) gruppiert nach Lagerort (mit Stückzahl je
+  Lagerort) und sortiert nach Dringlichkeit (rot zuerst): **grün** = mehr als 7 Tage
+  bis zum MHD, **orange** = 3–7 Tage, **rot** = 2 Tage oder weniger (bzw. abgelaufen).
+  Mehrfach gekaufte Lebensmittel zeigen **× Anzahl** – ✕ entfernt **eines nach dem
+  anderen**, bei der letzten kommt eine Rückfrage. ✎ bearbeitet MHD, Anzahl und Lagerort
 
 ## Installation
 
