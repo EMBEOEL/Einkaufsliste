@@ -53,8 +53,14 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
   **Vorratsübersicht** (Menü → 🧺 Vorrat) gruppiert nach Lagerort (mit Stückzahl je
   Lagerort) und sortiert nach Dringlichkeit (rot zuerst): **grün** = mehr als 7 Tage
   bis zum MHD, **orange** = 3–7 Tage, **rot** = 2 Tage oder weniger (bzw. abgelaufen).
-  Mehrfach gekaufte Lebensmittel zeigen **× Anzahl** – ✕ entfernt **eines nach dem
-  anderen**, bei der letzten kommt eine Rückfrage. ✎ bearbeitet MHD, Anzahl und Lagerort
+  Mehrfach gekaufte Lebensmittel zeigen **× Anzahl** – **−/＋** ändern die Menge
+  schnell einzeln (bei − bis auf 0 kommt eine Rückfrage), **✕** entfernt den
+  Eintrag ganz, **✎** bearbeitet MHD, Anzahl und Lagerort. Mit
+  **„＋ Vorrat hinzufügen“** lassen sich auch Vorräte erfassen, die gar nicht über
+  die Einkaufsliste gekauft wurden. Lebensmittel, die mit MHD im Vorrat sind,
+  **bleiben auf der Einkaufsliste** – „🗑 Erledigte entfernen“ räumt sie nicht weg
+  (einzeln per ✕ löschbar); beim MHD-Feld genügt Zifferneingabe, die Punkte werden
+  automatisch gesetzt (TT.MM.JJJJ)
 
 ## Installation
 
