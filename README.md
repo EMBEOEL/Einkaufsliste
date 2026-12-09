@@ -44,8 +44,9 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
 - **Produkt-Datenbank**: gekaufte Produkte werden lokal gespeichert; ab den **ersten 3
   Buchstaben** erscheinen Vorschläge mit gespeichertem Preis – ein Klick übernimmt Name und
   Einzelpreis, das Mengenfeld bleibt leer
-- **Vorrat & Haltbarkeit (🧺)**: Beim Hinzufügen eines Artikels mit angehaktem
-  „🥫 Lebensmittel“ fragt die App, ob gleich ein **MHD** erfasst werden soll – dann
+- **Vorrat & Haltbarkeit (🧺)**: Beim Hinzufügen eines Artikels das Häkchen
+  „🥫 Lebensmittel“ setzen; **erst wenn der Artikel später als gekauft abgehakt wird**,
+  fragt die App, ob ein **MHD** erfasst werden soll – dann
   **Anzahl** und **Lagerort** wählen (**Gefriertruhe, Kühlschrank, Speisekammer**).
   Datumseingabe manuell als **TT.MM.JJJJ** (funktioniert ohne spezielle Tastatur);
   bei Datum in der Vergangenheit kommt eine Rückfrage. Die

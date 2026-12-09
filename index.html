@@ -957,7 +957,7 @@ dialog .cancel { background: var(--border); }
       <div class="field food-field">
         <label class="food-check">
           <input id="inputFood" type="checkbox">
-          🥫 Lebensmittel (MHD erfassen)
+          🥫 Lebensmittel (MHD beim Abhaken erfassen)
         </label>
       </div>
       <button type="submit" class="add-btn">Hinzufügen</button>
@@ -1017,7 +1017,7 @@ dialog .cancel { background: var(--border); }
         <span class="legend-dot mhd-orange"></span> 3–7 Tage&nbsp;&nbsp;
         <span class="legend-dot mhd-green"></span> &gt; 7 Tage
       </p>
-      <p id="pantryEmpty" class="empty-hint" hidden>Noch keine Lebensmittel im Vorrat. Beim Hinzufügen „🥫 Lebensmittel“ anhaken, dann wird nach dem Einkauf nach dem MHD gefragt.</p>
+      <p id="pantryEmpty" class="empty-hint" hidden>Noch keine Lebensmittel im Vorrat. Beim Hinzufügen „🥫 Lebensmittel“ anhaken – beim Abhaken (als gekauft) wird dann nach dem MHD gefragt.</p>
       <div id="pantryGroups"></div>
     </section>
 
@@ -1278,7 +1278,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.18.1';
+const APP_VERSION = '1.19.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -1521,6 +1521,8 @@ async function toggleDone(id) {
   item.done = !item.done;
   await DB.putItem(item);
   renderItems();
+  /* Lebensmittel als gekauft abgehakt → jetzt nach MHD fragen; bei „Nein“ bleibt alles wie es ist */
+  if (item.done && item.food) await askMhdAfterPurchase(item.name);
 }
 
 async function deleteItem(id) {
@@ -1718,8 +1720,9 @@ function saveDraft() {
     price: document.getElementById('inputPrice').value,
     qty: document.getElementById('inputQty').value,
     priceType: formPriceType,
+    food: document.getElementById('inputFood').checked,
   };
-  if (draft.name.trim() || draft.price || draft.qty) {
+  if (draft.name.trim() || draft.price || draft.qty || draft.food) {
     localStorage.setItem(draftKey(state.currentListId), JSON.stringify(draft));
   } else {
     localStorage.removeItem(draftKey(state.currentListId));
@@ -1737,6 +1740,7 @@ function restoreDraft() {
     document.getElementById('inputPrice').value = draft.price || '';
     document.getElementById('inputQty').value = draft.qty || '';
     document.getElementById('inputCategory').value = '';
+    document.getElementById('inputFood').checked = draft.food === true;
   } catch (err) {
     localStorage.removeItem(draftKey(state.currentListId));
   }
@@ -1747,7 +1751,7 @@ function clearDraft() {
 }
 
 ['input', 'change'].forEach((evt) => {
-  ['inputName', 'inputPrice', 'inputQty', 'inputCategory'].forEach((id) => {
+  ['inputName', 'inputPrice', 'inputQty', 'inputCategory', 'inputFood'].forEach((id) => {
     document.getElementById(id).addEventListener(evt, saveDraft);
   });
 });
@@ -1817,6 +1821,7 @@ async function submitItem(e) {
     existing.priceType = formPriceType;
     if (qty !== '') existing.quantity = Number(qty);
     if (category) existing.category = category;
+    existing.food = foodChecked;
     await DB.putItem(existing);
     await DB.upsertProduct(name, existing.unitPrice, existing.category, existing.priceType);
   } else {
@@ -1828,6 +1833,7 @@ async function submitItem(e) {
       quantity: qty === '' ? null : Number(qty),
       priceType: formPriceType,
       category,
+      food: foodChecked,
       done: false,
       createdAt: Date.now(),
     };
@@ -1843,8 +1849,6 @@ async function submitItem(e) {
   hideSuggestions();
   nameInput.focus();
   await loadItems();
-  /* Lebensmittel gekauft → nach MHD fragen; bei „Nein“ bleibt die Einkaufsmaske offen */
-  if (foodChecked) await askMhdAfterPurchase(name);
 }
 
 async function askMhdAfterPurchase(name) {
