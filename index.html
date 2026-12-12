@@ -412,6 +412,34 @@ dialog .actions.column button { width: 100%; }
 
 #btnPantryAdd { margin-top: 2px; }
 
+.household-row { display: flex; gap: 6px; align-items: center; }
+
+.household-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: .95rem;
+  background: #fff;
+  color: var(--text);
+}
+
+.household-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: #eef3ee;
+  color: var(--text);
+  font-size: 1.1rem;
+  cursor: pointer;
+  flex: none;
+}
+
+.household-btn:hover { background: #e2f0e3; }
+.household-btn.danger:hover { background: var(--danger); color: #fff; }
+
 .icon-btn {
   border: none;
   border-radius: 8px;
@@ -1018,6 +1046,11 @@ dialog .cancel { background: var(--border); }
         <button id="btnPantryBack" class="tool-btn">← Zurück</button>
         <strong>🧺 Vorratsübersicht</strong>
       </div>
+      <div class="household-row">
+        <select id="householdSelect" aria-label="Haushalt wählen"></select>
+        <button type="button" id="btnNewHousehold" class="household-btn" title="Neuen Haushalt anlegen">＋</button>
+        <button type="button" id="btnDeleteHousehold" class="household-btn danger" title="Haushalt löschen">🗑</button>
+      </div>
       <p class="pantry-legend">
         <span class="legend-dot mhd-red"></span> ≤ 2 Tage&nbsp;&nbsp;
         <span class="legend-dot mhd-orange"></span> 3–7 Tage&nbsp;&nbsp;
@@ -1285,7 +1318,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.21.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -2439,7 +2472,90 @@ function parseMhdInput(text) {
   return `${year}-${p(month)}-${p(day)}`;
 }
 
+/* ---------- Haushalte (getrennte Vorratskammern) ---------- */
+
+const DEFAULT_HOUSEHOLD = 'Standardhaushalt';
+
+function getHouseholds() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('households') || '');
+    if (Array.isArray(arr) && arr.length) return arr;
+  } catch (err) { /* Standard benutzen */ }
+  return [DEFAULT_HOUSEHOLD];
+}
+
+function getCurrentHousehold() {
+  const hs = getHouseholds();
+  const cur = localStorage.getItem('currentHousehold');
+  return hs.includes(cur) ? cur : hs[0];
+}
+
+function renderHouseholdPicker() {
+  const sel = document.getElementById('householdSelect');
+  const cur = getCurrentHousehold();
+  sel.innerHTML = getHouseholds()
+    .map((h) => `<option value="${esc(h)}"${h === cur ? ' selected' : ''}>${esc(h)}</option>`)
+    .join('');
+}
+
+document.getElementById('householdSelect').addEventListener('change', (e) => {
+  localStorage.setItem('currentHousehold', e.target.value);
+  renderPantry();
+});
+
+document.getElementById('btnNewHousehold').addEventListener('click', async () => {
+  const name = await promptDialog('Name des Haushalts:');
+  if (!name) return;
+  const hs = getHouseholds();
+  if (hs.some((h) => h.toLowerCase() === name.toLowerCase())) {
+    showToast('⚠️ Haushalt existiert schon');
+    return;
+  }
+  hs.push(name);
+  localStorage.setItem('households', JSON.stringify(hs));
+  localStorage.setItem('currentHousehold', name);
+  renderHouseholdPicker();
+  await renderPantry();
+  showToast(`🏠 Haushalt „${name}“ angelegt`);
+});
+
+document.getElementById('btnDeleteHousehold').addEventListener('click', async () => {
+  const hs = getHouseholds();
+  if (hs.length <= 1) {
+    showToast('Mindestens ein Haushalt muss bleiben');
+    return;
+  }
+  const cur = getCurrentHousehold();
+  const entries = await DB.getPantry();
+  const own = entries.filter((e2) => (e2.haushalt || DEFAULT_HOUSEHOLD) === cur);
+  if (!await confirmDialog(`Haushalt „${cur}“ löschen?${own.length ? ` Der Vorrat (${own.length} Einträge) wird mitgelöscht.` : ''}`)) return;
+  for (const e2 of own) await DB.deletePantry(e2.id);
+  const rest = hs.filter((h) => h !== cur);
+  localStorage.setItem('households', JSON.stringify(rest));
+  localStorage.setItem('currentHousehold', rest[0]);
+  renderHouseholdPicker();
+  await renderPantry();
+  showToast(`🗑 Haushalt „${cur}“ gelöscht`);
+});
+
+/* Lagerort merken: zuletzt für denselben Artikel benutzt, sonst der global letzte */
+async function rememberedLagerort(name) {
+  const nameLower = String(name || '').trim().toLowerCase();
+  if (nameLower) {
+    try {
+      const entries = await DB.getPantry();
+      const match = entries
+        .filter((e2) => e2.nameLower === nameLower && e2.lagerort)
+        .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))[0];
+      if (match) return match.lagerort;
+    } catch (err) { /* fällt auf den letzten Lagerort zurück */ }
+  }
+  const last = localStorage.getItem('lastPantryLagerort');
+  return PANTRY_LOCATIONS.includes(last) ? last : PANTRY_LOCATIONS[0];
+}
+
 async function openPantryDialog(entry, withName = false) {
+  const presetLagerort = await rememberedLagerort(entry.name);
   return new Promise((resolve) => {
     const isNew = !entry.id;
     const dlg = document.createElement('dialog');
@@ -2449,17 +2565,17 @@ async function openPantryDialog(entry, withName = false) {
         ${withName
           ? '<label>Lebensmittel <span class="req">*</span>\n          <input name="pname" type="text" required placeholder="z. B. Milch"></label>'
           : `<p class="info-line muted">${esc(entry.name)}</p>`}
-        <label>MHD (TT.MM.JJJJ – Punkte werden automatisch gesetzt)
+        <label>MHD (TT.MM.JJ – Punkte automatisch, „20“ wird vor die Jahreszahl gesetzt)
           <input name="mhd" type="text" inputmode="numeric" autocomplete="off" required
-                 placeholder="z. B. 24.12.2025" value="${entry.mhd ? fmtMhd(entry.mhd) : ''}">
+                 placeholder="z. B. 24.12.26" value="${entry.mhd ? fmtMhd(entry.mhd) : ''}">
         </label>
         <label>Anzahl
-          <input name="menge" type="number" min="1" step="1" inputmode="numeric" value="${entry.menge || 1}">
+          <input name="menge" type="number" min="1" step="1" inputmode="numeric" placeholder="1" value="${entry.menge ?? ''}">
         </label>
         <label>Lagerort
           <select name="lagerort">
             ${PANTRY_LOCATIONS.map((loc) =>
-              `<option value="${loc}"${entry.lagerort === loc ? ' selected' : ''}>${loc}</option>`).join('')}
+              `<option value="${loc}"${loc === (entry.lagerort || presetLagerort) ? ' selected' : ''}>${loc}</option>`).join('')}
           </select>
         </label>
         <div class="actions">
@@ -2479,6 +2595,9 @@ async function openPantryDialog(entry, withName = false) {
       else if (digits.length > 2) out = `${digits.slice(0, 2)}.${digits.slice(2)}`;
       mhdInput.value = out;
     });
+    /* Beim Antippen bestehenden Inhalt markieren – Tippen ersetzt ihn sofort */
+    [mhdInput, form.elements.menge].forEach((inp) =>
+      inp.addEventListener('focus', () => inp.select()));
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       try {
@@ -2496,17 +2615,32 @@ async function openPantryDialog(entry, withName = false) {
             !await confirmDialog('Das MHD liegt in der Vergangenheit – trotzdem speichern?', 'Ja')) return;
         const menge = Math.max(1, Math.round(Number(form.elements.menge.value) || 1));
         const lagerort = form.elements.lagerort.value;
+        localStorage.setItem('lastPantryLagerort', lagerort);
         if (isNew) {
-          await DB.addPantry({
-            id: uid(),
-            name,
-            nameLower: name.toLowerCase(),
-            mhd,
-            menge,
-            lagerort,
-            addedAt: Date.now(),
-          });
-          showToast(`🧺 „${name}“ ist jetzt im Vorrat (${lagerort}${menge > 1 ? ' · ' + menge + '×' : ''})`);
+          const nameLower = name.toLowerCase();
+          const hh = getCurrentHousehold();
+          /* Gleicher Artikel + gleiches MHD im selben Haushalt → Anzahl zusammenführen */
+          const entries = await DB.getPantry();
+          const same = entries.find((e2) =>
+            e2.nameLower === nameLower && e2.mhd === mhd &&
+            (e2.haushalt || DEFAULT_HOUSEHOLD) === hh);
+          if (same) {
+            const neu = (same.menge || 1) + menge;
+            await DB.putPantry({ ...same, menge: neu, lagerort });
+            showToast(`✓ „${name}“ zusammengeführt: jetzt ${neu}× (${lagerort})`);
+          } else {
+            await DB.addPantry({
+              id: uid(),
+              name,
+              nameLower,
+              mhd,
+              menge,
+              lagerort,
+              haushalt: hh,
+              addedAt: Date.now(),
+            });
+            showToast(`🧺 „${name}“ ist jetzt im Vorrat (${lagerort}${menge > 1 ? ' · ' + menge + '×' : ''})`);
+          }
         } else {
           const updated = { ...entry, mhd, menge, lagerort };
           await DB.putPantry(updated);
@@ -2524,7 +2658,9 @@ async function openPantryDialog(entry, withName = false) {
 }
 
 async function renderPantry() {
-  const entries = await DB.getPantry();
+  const hh = getCurrentHousehold();
+  const entries = (await DB.getPantry())
+    .filter((e2) => (e2.haushalt || DEFAULT_HOUSEHOLD) === hh);
   const groups = document.getElementById('pantryGroups');
   document.getElementById('pantryEmpty').hidden = entries.length > 0;
   groups.innerHTML = PANTRY_LOCATIONS
@@ -2884,6 +3020,7 @@ if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigato
 state.currentListId = localStorage.getItem('currentListId');
 cleanupOldCloudData();
 scheduleExportCacheRebuild();
+renderHouseholdPicker();
 loadCategories().then(() => {
   document.getElementById('inputCategory').innerHTML = categoryOptions('');
 });

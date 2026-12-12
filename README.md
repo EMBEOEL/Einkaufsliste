@@ -46,21 +46,28 @@ im Browser (IndexedDB) gespeichert – kein Server, keine Übertragung von Daten
   Einzelpreis, das Mengenfeld bleibt leer
 - **Vorrat & Haltbarkeit (🧺)**: Beim Hinzufügen eines Artikels das Häkchen
   „🥫 Lebensmittel“ setzen; **erst wenn der Artikel später als gekauft abgehakt wird**,
-  fragt die App, ob ein **MHD** erfasst werden soll – dann
-  **Anzahl** und **Lagerort** wählen (**Gefriertruhe, Kühlschrank, Speisekammer**).
-  Datumseingabe manuell als **TT.MM.JJJJ** (funktioniert ohne spezielle Tastatur);
-  bei Datum in der Vergangenheit kommt eine Rückfrage. Die
-  **Vorratsübersicht** (Menü → 🧺 Vorrat) gruppiert nach Lagerort (mit Stückzahl je
-  Lagerort) und sortiert nach Dringlichkeit (rot zuerst): **grün** = mehr als 7 Tage
-  bis zum MHD, **orange** = 3–7 Tage, **rot** = 2 Tage oder weniger (bzw. abgelaufen).
-  Mehrfach gekaufte Lebensmittel zeigen **× Anzahl** – **−/＋** ändern die Menge
-  schnell einzeln (bei − bis auf 0 kommt eine Rückfrage), **✕** entfernt den
-  Eintrag ganz, **✎** bearbeitet MHD, Anzahl und Lagerort. Mit
-  **„＋ Vorrat hinzufügen“** lassen sich auch Vorräte erfassen, die gar nicht über
-  die Einkaufsliste gekauft wurden. Lebensmittel, die mit MHD im Vorrat sind,
-  **bleiben auf der Einkaufsliste** – „🗑 Erledigte entfernen“ räumt sie nicht weg
-  (einzeln per ✕ löschbar); beim MHD-Feld genügt Zifferneingabe, die Punkte werden
-  automatisch gesetzt (TT.MM.JJJJ)
+  fragt die App, ob ein **MHD** erfasst werden soll – dann **Anzahl** und
+  **Lagerort** wählen (**Gefriertruhe, Kühlschrank, Speisekammer**).
+  Die **Vorratsübersicht** (Menü → 🧺 Vorrat) gruppiert nach Lagerort (mit Stückzahl
+  je Lagerort) und sortiert nach Dringlichkeit (rot zuerst): **grün** = mehr als
+  7 Tage bis zum MHD, **orange** = 3–7 Tage, **rot** = 2 Tage oder weniger
+  (bzw. abgelaufen)
+- **Eingabe-Hilfen**: MHD-Feld mit **automatischer Punktsetzung** (nur Ziffern
+  tippen, z. B. 241226 → 24.12.26) und **Kurz-Jahreszahl** („26“ wird zu 2026);
+  das **Anzahl-Feld bleibt leer** (leer = 1, Antippen markiert bestehenden Inhalt);
+  der **Lagerort wird gemerkt** (pro Artikel, sonst der zuletzt benutzte) und beim
+  nächsten Mal automatisch vorgeschlagen; **gleicher Artikel + gleiches MHD** wird
+  automatisch **zusammengeführt** (Anzahl erhöht sich statt doppelter Eintrag);
+  bei Datum in der Vergangenheit kommt eine Rückfrage
+- **Vorrat verwalten**: mehrfach gekaufte Lebensmittel zeigen **× Anzahl** –
+  **−/＋** ändern die Menge schnell einzeln, **✕** entfernt den Eintrag ganz,
+  **✎** bearbeitet MHD, Anzahl und Lagerort. Mit **„＋ Vorrat hinzufügen“** lassen
+  sich auch Vorräte erfassen, die gar nicht über die Einkaufsliste gekauft wurden.
+  Lebensmittel, die mit MHD im Vorrat sind, **bleiben auf der Einkaufsliste** –
+  „🗑 Erledigte entfernen“ räumt sie nicht weg (einzeln per ✕ löschbar)
+- **Mehrere Haushalte (🏠)**: In der Vorratsübersicht Haushalte anlegen, wechseln
+  und löschen (mit ihrem Vorrat) – jede Vorratskammer ist getrennt; bestehende
+  Einträge gehören zum „Standardhaushalt“
 
 ## Installation
 
