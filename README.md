@@ -76,6 +76,14 @@ Die Dateien per HTTPS ausliefern (z. B. GitHub Pages). Die App zeigt dann einen
 ein Hinweis, den Eintrag „Zum Home-Bildschirm“ im Safari-Menü zu nutzen). Alternativ bietet
 auch der Browser selbst die Installation an.
 
+## Offline-Fähigkeit
+
+Die App arbeitet **offline-first**: Sie startet sofort aus dem lokalen Cache, auch ohne
+Internet – Netzabrufe passieren nur im Hintergrund (mit Timeout, damit bei instabiler
+Verbindung nichts hängt). Updates prüft die App automatisch (nur bei bestehender
+Verbindung, zusätzlich beim Wiederkommen des Netzes) oder über den 🔄-Button;
+Installationsfehler einzelner Dateien brechen das Caching nicht mehr ab.
+
 Lokal testen:
 
 ```bash

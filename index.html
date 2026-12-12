@@ -1318,7 +1318,7 @@ const collator = new Intl.Collator('de', { sensitivity: 'base' });
 const ADD_CATEGORY = '__add__';
 
 const MIN_PREFIX = 3;
-const APP_VERSION = '1.21.0';
+const APP_VERSION = '1.22.0';
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
@@ -2018,7 +2018,11 @@ function showToast(text, isError) {
 
 async function fetchRemoteVersion() {
   try {
-    const res = await fetch('manifest.json?ts=' + Date.now(), { cache: 'no-store' });
+    /* Mit Timeout – bei instabilem Netz blockiert die Prüfung nie lange */
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch('manifest.json?ts=' + Date.now(),
+      { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(timer));
     if (!res.ok) return null;
     return (await res.json()).version || null;
   } catch (err) {
@@ -2051,14 +2055,8 @@ function navigateToUpdate(version) {
   location.replace('./index.html?v=' + encodeURIComponent(version) + '&ts=' + Date.now());
 }
 
-async function clearOldCaches() {
-  try {
-    const keys = await caches.keys();
-    await Promise.all(keys.map((k) => caches.delete(k)));
-  } catch (err) {
-    /* Navigation lädt ohnehin network-first */
-  }
-}
+/* Alte Caches löscht der Service Worker selbst beim Aktivieren – die App
+   löscht niemals den Cache eines laufenden Service Workers. */
 
 updateBtn.addEventListener('click', async () => {
   updateBtn.disabled = true;
@@ -2076,18 +2074,17 @@ updateBtn.addEventListener('click', async () => {
     return;
   }
   await updateServiceWorker();
-  await clearOldCaches();
   navigateToUpdate(remoteVersion);
 });
 
 async function autoUpdateCheck() {
   try {
+    if (navigator.onLine === false) return; /* offline: gar nicht erst versuchen */
     const remoteVersion = await fetchRemoteVersion();
     if (!remoteVersion || remoteVersion === APP_VERSION) return;
     if (sessionStorage.getItem('autoUpdated:' + remoteVersion)) return;
     sessionStorage.setItem('autoUpdated:' + remoteVersion, '1');
     await updateServiceWorker();
-    await clearOldCaches();
     navigateToUpdate(remoteVersion);
   } catch (err) {
     /* offline oder instabil – nächster Start versucht es wieder */
@@ -2095,6 +2092,8 @@ async function autoUpdateCheck() {
 }
 
 setTimeout(autoUpdateCheck, 1500);
+/* Kommt das Netz zurück (z. B. Flugmodus aus), einmalig nach Updates sehen */
+window.addEventListener('online', () => setTimeout(autoUpdateCheck, 2000));
 
 const justUpdated = sessionStorage.getItem('justUpdated');
 if (justUpdated) {
